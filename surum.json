@@ -1,10 +1,19 @@
 {
-  "surum": "1.0.159",
-  "tarih": "2026-11-17",
+  "surum": "1.0.160",
+  "tarih": "2026-12-04",
   "notlar": [
-    "Ekstrede ve cari hareketlerde 'Ödeme (borcumuz)' yerine 'Ödeme' yazıyor"
+    "Düzenlenen fişin eski satışı ve iptali hesap hareketlerinde gösterilmez",
+    "Düzenlenen fişin eski satışı ve iptali hesap hareketlerinde gösterilmez"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.160",
+      "tarih": "2026-12-04",
+      "notlar": [
+        "Düzenlenen fişin eski satışı ve iptali hesap hareketlerinde gösterilmez",
+        "Düzenlenen fişin eski satışı ve iptali hesap hareketlerinde gösterilmez"
+      ]
+    },
     {
       "surum": "1.0.159",
       "tarih": "2026-11-17",
@@ -1176,6 +1185,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "b07705e79c97ed357c3a00fb24c8ffe90bf63fb4a411a451bd3a4c3064c7d3e2",
-  "imza": "gmvd1jLSG+svr82auUWEDM9YvLA08Tb9pLkTMyxp51HgNgMsANtNI91fTfCZxE2az8bYv90m+80oHYRpj9HtAQ=="
+  "sha256": "1cb2a03f9614474916ecfd2a6aca0ac05b2907a4979abd0900c6709129ec47fc",
+  "imza": "mGlmuRcDDP1N3Xo8QuQTpyo/OgdIOwYucrnZqIYn56nmZpxueBSSjB+3wrB64lfeMUGN6bef5KUegnEMMbWtDA=="
 }
