@@ -1,11 +1,19 @@
 {
-  "surum": "1.0.160",
-  "tarih": "2026-12-04",
+  "surum": "1.0.161",
+  "tarih": "2026-12-12",
   "notlar": [
-    "Düzenlenen fişin eski satışı ve iptali hesap hareketlerinde gösterilmez",
-    "Düzenlenen fişin eski satışı ve iptali hesap hareketlerinde gösterilmez"
+    "OneDrive bulut yedeği artık şifreli (AES-256) kaydedilir",
+    "OneDrive bulut yedeği artık şifreli kaydedilir"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.161",
+      "tarih": "2026-12-12",
+      "notlar": [
+        "OneDrive bulut yedeği artık şifreli (AES-256) kaydedilir",
+        "OneDrive bulut yedeği artık şifreli kaydedilir"
+      ]
+    },
     {
       "surum": "1.0.160",
       "tarih": "2026-12-04",
@@ -1185,6 +1193,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "1cb2a03f9614474916ecfd2a6aca0ac05b2907a4979abd0900c6709129ec47fc",
-  "imza": "mGlmuRcDDP1N3Xo8QuQTpyo/OgdIOwYucrnZqIYn56nmZpxueBSSjB+3wrB64lfeMUGN6bef5KUegnEMMbWtDA=="
+  "sha256": "a7885eef6806cea237af9c5085ada43bdda0b624d89d93a9cbdf4c5c462616dd",
+  "imza": "wERyTBYeAyxJy3Gq9bynxx+Q7NPyzaHREZZhPvi+nOMYwZQhTIg92r4RSScrReQs4tZB9rbvl0N+AUtvstP6DA=="
 }
