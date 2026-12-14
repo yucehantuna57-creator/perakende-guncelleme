@@ -1,10 +1,17 @@
 {
-  "surum": "1.0.163",
+  "surum": "1.0.164",
   "tarih": "2026-12-14",
   "notlar": [
-    "Program artik tarayici gibi davranmaz: sag tik menusu, yakinlastirma, F12 ve metin secme kapatildi"
+    "Kasa ekrani: urun tuslari sadelesti, fiyat belirgin, stok yazisi sade"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.164",
+      "tarih": "2026-12-14",
+      "notlar": [
+        "Kasa ekrani: urun tuslari sadelesti, fiyat belirgin, stok yazisi sade"
+      ]
+    },
     {
       "surum": "1.0.163",
       "tarih": "2026-12-14",
@@ -1211,6 +1218,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "6fca3f1e804fbb8c0028fbf1ee2aaa7b9ac7db29458c53ec72426d392db99d2a",
-  "imza": "B4+LezTvzYthA6zqcKDr5l/9Dr1w9ZojJq9MtVL6IqXPZBq2poVMI5VDgumS9CLBpKQXIoBeEXZKrXo4A9K2AQ=="
+  "sha256": "eb3cbc6d0ec5f2c533ef4c99ecabfeaf1619b633d8ec0af6ce46cd3b35cf400f",
+  "imza": "aCxgf+2eK0MygH1O2KbLQ5G92NrtuIoPV2sI1fkW6WT6Kg9FWg48m78HHA8Tr0TsZN9+N5Itn1B4f3u/MATPDw=="
 }
