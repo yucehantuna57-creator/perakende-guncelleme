@@ -1,11 +1,27 @@
 {
-  "surum": "1.0.161",
-  "tarih": "2026-12-12",
+  "surum": "1.0.162",
+  "tarih": "2026-12-14",
   "notlar": [
-    "OneDrive bulut yedeği artık şifreli (AES-256) kaydedilir",
-    "OneDrive bulut yedeği artık şifreli kaydedilir"
+    "Guvenlik guncellemesi: sifreler tuzlu scrypt ile saklanir (eski sifreler calisir)",
+    "Kasiyer icin fiyat dusurme/indirim siniri ve cari islemlerde yonetici onayi",
+    "Yeni personel kaydi yonetici onayi bekler",
+    "Iade, iptal ve sayim kurallari sunucuda denetlenir",
+    "Tedarikci sifreleri Windows sifrelemesiyle saklanir",
+    "Yazdirma varsayilan yaziciyi degistirmez"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.162",
+      "tarih": "2026-12-14",
+      "notlar": [
+        "Guvenlik guncellemesi: sifreler tuzlu scrypt ile saklanir (eski sifreler calisir)",
+        "Kasiyer icin fiyat dusurme/indirim siniri ve cari islemlerde yonetici onayi",
+        "Yeni personel kaydi yonetici onayi bekler",
+        "Iade, iptal ve sayim kurallari sunucuda denetlenir",
+        "Tedarikci sifreleri Windows sifrelemesiyle saklanir",
+        "Yazdirma varsayilan yaziciyi degistirmez"
+      ]
+    },
     {
       "surum": "1.0.161",
       "tarih": "2026-12-12",
@@ -1193,6 +1209,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "a7885eef6806cea237af9c5085ada43bdda0b624d89d93a9cbdf4c5c462616dd",
-  "imza": "wERyTBYeAyxJy3Gq9bynxx+Q7NPyzaHREZZhPvi+nOMYwZQhTIg92r4RSScrReQs4tZB9rbvl0N+AUtvstP6DA=="
+  "sha256": "d9d7a21abc909b778d2b293d67030ca10ac2341bb291fc473d89a2550c5d5456",
+  "imza": "6jomRbtCcmt8gSU5nurGPBqbBqvc2bQR/ntEt5H29dPqBriexzUILCR07ni4ZETDvFQRbvDBvk1ChWP1zDyWCw=="
 }
