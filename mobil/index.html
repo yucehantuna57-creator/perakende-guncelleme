@@ -213,7 +213,7 @@
 </div>
 
 <div id="kaplama" class="kaplama" hidden><div class="sayfa" id="sayfa"></div></div>
-<div id="guncelleme" hidden style="position:fixed;left:12px;right:12px;top:max(10px, env(safe-area-inset-top));z-index:60;background:#1f3a5f;color:#fff;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,.35)"><div style="flex:1;font-size:14px;font-weight:600">Yeni sürüm hazır. Güncellensin mi?</div><button class="btn" id="gn-sonra" style="height:36px;background:transparent;color:#fff;border-color:rgba(255,255,255,.4)">Sonra</button><button class="btn" id="gn-evet" style="height:36px;background:#fff;color:#1f3a5f;border:0">Güncelle</button></div>
+<div id="guncelleme" hidden style="position:fixed;left:12px;right:12px;top:max(10px, env(safe-area-inset-top));z-index:60;background:#1f3a5f;color:#fff;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,.35)"><div id="gn-metin" style="flex:1;font-size:14px;font-weight:600">Yeni sürüm hazır. Güncellensin mi?</div><button class="btn" id="gn-sonra" style="height:36px;background:transparent;color:#fff;border-color:rgba(255,255,255,.4)">Sonra</button><button class="btn" id="gn-evet" style="height:36px;background:#fff;color:#1f3a5f;border:0">Güncelle</button></div>
 <div id="bildirim" class="bildirim" hidden></div>
 
 <script>
@@ -229,14 +229,82 @@ const sayi = n => Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits
 // ---------- Durum ----------
 let S = { anahtar: "", kullanici: null, cihaz: 0, sira: 0, urunler: [], kategoriler: [], musteriler: [], cari: [], ayar: {}, isletme: "", tabanStok: {}, kuyruk: [], satislarim: [], sayac: {}, dukSira: 0, dukSatis: {}, dukOdeme: {}, dukParca: {}, dukKalem: null, dukZaman: 0 };
 try { const k = JSON.parse(localStorage.getItem(DEPO) || "null"); if (k) S = { ...S, ...k }; } catch (e) { /* ilk açılış */ }
+// Gönderilmemiş kayıtlar (kuyruk) ve numara sayaçları ayrı, küçük bir anahtarda da tutulur ve önce o yazılır: telefonun kayıt
+// alanı dolup ana kayıt yazılamasa bile çevrimdışı satışlar kaybolmaz. Ana kayıttan yeniyse (kayıt numarası büyükse) o alınır.
+const DEPO_KUYRUK = DEPO + "_kuyruk";
+try {
+  const q = JSON.parse(localStorage.getItem(DEPO_KUYRUK) || "null");
+  if (q && Array.isArray(q.kuyruk) && (Number(q.n) || 0) > (Number(S.kayitNo) || 0)) {
+    S.kuyruk = q.kuyruk; S.kayitNo = q.n;
+    if (Array.isArray(q.onayBekleyen)) S.onayBekleyen = q.onayBekleyen;
+    if (q.sayac && typeof q.sayac === "object") for (const [a, d] of Object.entries(q.sayac)) S.sayac[a] = Math.max(Number(S.sayac[a]) || 0, Number(d) || 0);
+    if (Number.isInteger(q.cihaz) && q.cihaz > 0) S.cihaz = q.cihaz;
+  }
+} catch (e) { /* ayrı kuyruk kaydı yok */ }
 // Satış kalemleri sonradan eklendi: eski imleçle kalemler hiç gelmez, bir kez baştan çekilir
 if (!S.dukKalem || S.dukKalemSurum !== 2) { S.dukKalem = {}; S.dukSira = 0; S.dukKalemSurum = 2; }
 if (!S.cihaz) S.cihaz = 1 + Math.floor(Math.random() * 998);
 let sepet = [], seciliKategori = "", aramaMetni = "", cevrimici = navigator.onLine;
 // Ürün fotoğrafları telefonda saklanmaz: telefon belleğini doldurup kayıtların (ve numara sayacının) kaydedilmesini engelliyordu
+// Kayıt alanı (yaklaşık 5 MB) dolarsa: önce kuyruk ayrı anahtara yazılır, sonra yeniden indirilebilen önbellekler budanıp
+// ana kayıt yeniden denenir. Uyarı her 15 saniyede bir değil, en fazla 10 dakikada bir gösterilir.
+let depoUyariZamani = 0;
+function kuyrukYaz() {
+  try { localStorage.setItem(DEPO_KUYRUK, JSON.stringify({ n: S.kayitNo, kuyruk: S.kuyruk, onayBekleyen: S.onayBekleyen || [], sayac: S.sayac, cihaz: S.cihaz })); return true; }
+  catch (e) { return false; }
+}
+function anaYaz() {
+  try { localStorage.setItem(DEPO, JSON.stringify(S, (k, v) => (k === "resim" ? undefined : v))); return true; }
+  catch (e) { return false; }
+}
 function kaydet() {
-  try { localStorage.setItem(DEPO, JSON.stringify(S, (k, v) => (k === "resim" ? undefined : v))); }
-  catch (e) { alert("Telefonun kayıt alanı dolu, son işlem kaydedilemedi. Ayarlar > Yenile ile verileri yeniden indirin."); }
+  S.kayitNo = (Number(S.kayitNo) || 0) + 1;
+  let kuyrukTamam = kuyrukYaz();
+  if (anaYaz()) return;
+  depoBuda(true);
+  if (!kuyrukTamam) kuyrukTamam = kuyrukYaz();
+  if (anaYaz()) return;
+  if (Date.now() - depoUyariZamani < 10 * 60000) return;
+  depoUyariZamani = Date.now();
+  try {
+    bildir(kuyrukTamam
+      ? "Telefonun kayıt alanı dolu. Gönderilmemiş satışlar korunuyor; ürün ve müşteri listesi internete bağlanınca yeniden indirilir. Sorun sürerse Ayarlar > Yenile."
+      : "Telefonun kayıt alanı dolu, son işlem kalıcı kaydedilemedi! Uygulamayı kapatmadan internete bağlanıp eşitleyin.", 8000);
+  } catch (e) { /* ekran henüz hazır değil */ }
+}
+// Önbellek budama: dükkân satış kalemleri yalnızca son günler için tutulur; eski cari hareketler müşteri başına devir
+// bakiyesine (S.cariDevir) toplanır, tek tek kayıt yerine yalnızca numara ve tutar saklanır (bakiye değişmez).
+// zorla: kayıt alanı doldu, daha sıkı budanır.
+function depoBuda(zorla) {
+  const gun = zorla ? 2 : 14, sinir = Date.now() - gun * 86400000;
+  for (const id of Object.keys(S.dukKalem || {})) { const s = (S.dukSatis || {})[id]; if (!s || new Date(s.tarih).getTime() < sinir) delete S.dukKalem[id]; }
+  if (zorla) for (const [id, s] of Object.entries(S.dukSatis || {})) if (new Date(s.tarih).getTime() < Date.now() - 7 * 86400000) { delete S.dukSatis[id]; delete (S.dukOdeme || {})[id]; delete (S.dukParca || {})[id]; }
+  const tut = zorla ? 10 : 40;
+  if (!zorla && S.cari.length < 3000) return;
+  S.cariDevir = S.cariDevir || {}; S.cariDevirKayit = S.cariDevirKayit || {};
+  const musteriye = new Map();
+  S.cari.forEach(h => { const l = musteriye.get(h.musteri_id) || []; l.push(h); musteriye.set(h.musteri_id, l); });
+  const atilan = new Set();
+  for (const [mid, l] of musteriye) {
+    if (l.length <= tut) continue;
+    l.sort((x, y) => String(y.tarih).localeCompare(String(x.tarih)));
+    for (const h of l.slice(tut)) {
+      const isaretli = Math.round((h.tur === "borc" ? h.tutar : -h.tutar) * 100) / 100;
+      S.cariDevir[mid] = Math.round(((S.cariDevir[mid] || 0) + isaretli) * 100) / 100;
+      S.cariDevirKayit[h.id] = [mid, isaretli];
+      atilan.add(h);
+    }
+  }
+  if (atilan.size) S.cari = S.cari.filter(h => !atilan.has(h));
+}
+// Devre aktarılmış eski cari hareket buluttan yeniden gelirse (düzeltme/silme) önce devirden çıkarılır, çift sayılmaz
+function cariDevirdenCikar(id) {
+  const d = S.cariDevirKayit && S.cariDevirKayit[id];
+  if (!d) return;
+  const [mid, isaretli] = d;
+  S.cariDevir[mid] = Math.round(((S.cariDevir[mid] || 0) - isaretli) * 100) / 100;
+  if (!S.cariDevir[mid]) delete S.cariDevir[mid];
+  delete S.cariDevirKayit[id];
 }
 
 function bildir(m, ms) { const b = $("bildirim"); b.textContent = m; b.hidden = false; clearTimeout(bildir.z); bildir.z = setTimeout(() => b.hidden = true, ms || 2200); }
@@ -266,38 +334,77 @@ function sha256(metin) {
 // ---------- Bulut ----------
 async function rpc(ad, govde) {
   const y = await fetch(SUPA + ad, { method: "POST", headers: { apikey: ANAHTAR, "Content-Type": "application/json" }, body: JSON.stringify(govde) });
-  if (!y.ok) throw new Error("Sunucu yanıt vermedi (" + y.status + ")");
+  if (!y.ok) { const h = new Error("Sunucu yanıt vermedi (" + y.status + ")"); h.durum = y.status; throw h; }
   return y.json();
+}
+// Oturum: yeni girişte telefona lisans anahtarı verilmez; bulut kullanıcıya bağlı bir oturum belirteci verir (S.oturum).
+// Bu sürümden önce giriş yapmış telefonlar eski yolla (S.anahtar) çalışmaya devam eder; yeniden girişte yeni yola geçer.
+const oturumVar = () => !!(S.oturum || S.anahtar);
+const hesapKimligi = () => S.hesap || (S.anahtar ? sha256(String(S.anahtar).replace(/\D/g, "")).slice(0, 16) : "");
+function oturumYaniti(r) {
+  if (r && r.oturum === false) { const h = new Error(r.hata || "Oturumun süresi doldu. Lütfen yeniden giriş yapın."); h.oturumBitti = true; throw h; }
+  if (r && S.oturum) {
+    if (r.izinler && typeof r.izinler === "object") S.izinler = r.izinler;
+    if (r.rol && S.kullanici && S.kullanici.rol !== r.rol) S.kullanici = { ...S.kullanici, rol: r.rol };
+  }
+  return r;
+}
+async function bulutAl(sonra, tablolar) {
+  const r = S.oturum
+    ? await rpc("bulut_al_v2", { p_oturum: S.oturum, p_sonra: String(sonra || 0), p_cihaz: "tel-" + S.cihaz, p_tablolar: tablolar })
+    : await rpc("bulut_al", { p_anahtar: S.anahtar, p_sonra: sonra, p_cihaz: "tel-" + S.cihaz, p_tablolar: tablolar });
+  return oturumYaniti(r);
 }
 const TELEFON_TABLOLARI = ["urunler", "kategoriler", "musteriler", "cari_hareketler", "ayarlar"];
 async function cek() {
   const guncellenen = new Set();
   for (let tur = 0; tur < 30; tur++) {
-    const r = await rpc("bulut_al", { p_anahtar: S.anahtar, p_sonra: S.sira, p_cihaz: "tel-" + S.cihaz, p_tablolar: TELEFON_TABLOLARI });
+    const r = await bulutAl(S.sira, TELEFON_TABLOLARI);
     if (!r.ok) throw new Error(r.hata || "Alınamadı");
     for (const k of r.kayitlar) {
+     // Kayıt başına hata yakalanır: tek bozuk kayıt (veri boş vb.) imleci kilitleyip eşitlemeyi kalıcı durdurmasın
+     try {
       const id = Number(k.kid);
       if (k.tablo === "ayarlar") { S.isletme = (k.veri && k.veri.isletmeAdi) || ""; S.pcSon = (k.veri && k.veri.pcSon) || S.pcSon || 0; S.pcHata = (k.veri && k.veri.pcHata) || ""; $("u-isletme").textContent = S.isletme || "SOFTNEST-satış"; continue; }
       const dizi = k.tablo === "urunler" ? S.urunler : k.tablo === "kategoriler" ? S.kategoriler : k.tablo === "musteriler" ? S.musteriler : k.tablo === "cari_hareketler" ? S.cari : null;
       if (!dizi) continue;
+      if (!Number.isSafeInteger(id)) continue; // numara sayı değilse kayıt alınmaz (HTML özniteliklerine basılır)
+      if (k.tablo === "cari_hareketler") cariDevirdenCikar(id);
       const i = dizi.findIndex(x => x.id === id);
       if (k.silindi) { if (i >= 0) dizi.splice(i, 1); continue; }
-      const kayit = k.tablo === "cari_hareketler" ? { id, musteri_id: k.veri.musteri_id, tur: k.veri.tur, tutar: Number(k.veri.tutar || 0), tarih: k.veri.tarih, aciklama: k.veri.aciklama || "", islem: k.veri.islem, yontem: k.veri.yontem } : { ...k.veri };
-      if (k.tablo === "urunler") { S.tabanStok[id] = Number(k.veri.stok || 0); guncellenen.add(id); }
+      if (!k.veri || typeof k.veri !== "object" || Array.isArray(k.veri)) continue;
+      const zorunlu = { urunler: ["ad", "satis_fiyati"], kategoriler: ["ad"], musteriler: ["ad_soyad"], cari_hareketler: ["musteri_id", "tur", "tutar"] }[k.tablo] || [];
+      if (zorunlu.some(a => k.veri[a] === undefined || k.veri[a] === null || k.veri[a] === "")) continue;
+      const kayit = k.tablo === "cari_hareketler" ? { id, musteri_id: Number(k.veri.musteri_id), tur: k.veri.tur, tutar: Number(k.veri.tutar || 0), tarih: k.veri.tarih, aciklama: k.veri.aciklama || "", islem: k.veri.islem, yontem: k.veri.yontem } : { ...k.veri, id };
+      if (k.tablo === "cari_hareketler" && !Number.isSafeInteger(kayit.musteri_id)) continue;
+      const sayisal = { urunler: ["stok", "satis_fiyati", "alis_fiyati", "kdv_orani", "kritik_stok", "kategori_id"], musteriler: ["borc_limiti"] }[k.tablo] || [];
+      for (const a of sayisal) if (kayit[a] !== undefined && kayit[a] !== null && kayit[a] !== "") { const n = Number(kayit[a]); kayit[a] = Number.isFinite(n) ? n : (a === "kategori_id" ? null : 0); }
+      if (k.tablo === "urunler") {
+        // Telefondan giden ürün kaydı stok taşımaz: kayıtta stok yoksa telefonun bildiği stok korunur
+        if (kayit.stok === undefined || kayit.stok === null || kayit.stok === "") kayit.stok = i >= 0 ? dizi[i].stok : (S.tabanStok[id] ?? 0);
+        else S.tabanStok[id] = kayit.stok;
+        guncellenen.add(id);
+      }
       if (i >= 0) dizi[i] = kayit; else dizi.push(kayit);
+     } catch (e) { console.error("Bulut kaydı atlandı (" + k.tablo + " " + k.kid + "):", e); }
     }
     S.sira = r.sira;
     if (r.kayitlar.length < 1500) break;
   }
   S.urunler.forEach(u => { if (guncellenen.has(u.id)) u.stok = S.tabanStok[u.id] ?? u.stok ?? 0; });
   // Henüz buluta gitmemiş satışların stok düşümü yeniden uygulanır
-  S.kuyruk.filter(k => k.tablo === "stok_hareketleri").forEach(k => { const u = S.urunler.find(x => x.id === k.veri.urun_id); if (u && guncellenen.has(u.id)) u.stok = Math.round((u.stok + k.veri.miktar) * 1000) / 1000; });
+  // (Telefondan sayım: stok sayılan miktara getirilir, sonraki satışlar ondan düşer)
+  S.kuyruk.filter(k => k.tablo === "stok_hareketleri").forEach(k => {
+    const u = S.urunler.find(x => x.id === k.veri.urun_id); if (!u || !guncellenen.has(u.id)) return;
+    const sayilan = k.veri.tur === "sayim" && k.veri.yeni_miktar !== undefined && k.veri.yeni_miktar !== null ? Number(k.veri.yeni_miktar) : NaN;
+    u.stok = Math.round((Number.isFinite(sayilan) ? sayilan : u.stok + k.veri.miktar) * 1000) / 1000;
+  });
 }
 // Dükkânın tüm kasalarındaki satışlar (canlı takip): satislar + odemeler ayrı bir imleçle çekilir, son 14 gün saklanır
 async function cekDukkan() {
   const sinir = Date.now() - 14 * 86400000;
   for (let tur = 0; tur < 40; tur++) {
-    const r = await rpc("bulut_al", { p_anahtar: S.anahtar, p_sonra: S.dukSira, p_cihaz: "tel-" + S.cihaz, p_tablolar: ["satislar", "odemeler", "satis_kalemleri"] });
+    const r = await bulutAl(S.dukSira, ["satislar", "odemeler", "satis_kalemleri"]);
     if (!r.ok) throw new Error(r.hata || "Alınamadı");
     for (const k of r.kayitlar) {
       const id = Number(k.kid), v = k.veri || {};
@@ -330,21 +437,171 @@ async function cekDukkan() {
 async function it() {
   while (S.kuyruk.length) {
     const parca = S.kuyruk.slice(0, 300);
-    const r = await rpc("bulut_gonder", { p_anahtar: S.anahtar, p_cihaz: "tel-" + S.cihaz, p_kayitlar: parca.map(k => ({ tablo: k.tablo, kid: k.kid, veri: k.veri, silindi: false, g: k.g })) });
+    const kayitlar = parca.map(k => ({ tablo: k.tablo, kid: k.kid, veri: k.veri, silindi: false, g: k.g, ...(S.oturum && k.onay ? { onay: k.onay } : {}) }));
+    const r = oturumYaniti(S.oturum
+      ? await rpc("bulut_gonder_v2", { p_oturum: S.oturum, p_cihaz: "tel-" + S.cihaz, p_kayitlar: kayitlar })
+      : await rpc("bulut_gonder", { p_anahtar: S.anahtar, p_cihaz: "tel-" + S.cihaz, p_kayitlar: kayitlar }));
     if (!r.ok) throw new Error(r.hata || "Gönderilemedi");
     S.kuyruk.splice(0, parca.length);
+    // Bulutun reddettiği kayıtlar: yönetici onayı gerekenler saklanır (yönetici onayı alınınca yeniden gönderilir), diğerleri bildirilir
+    if (Array.isArray(r.reddedilen) && r.reddedilen.length) {
+      const onayGereken = r.reddedilen.filter(x => x && x.neden === "Yönetici onayı gerekli");
+      const sec = new Set(onayGereken.map(x => x.tablo + "|" + x.kid));
+      S.onayBekleyen = [...(S.onayBekleyen || []), ...parca.filter(k => sec.has(k.tablo + "|" + k.kid))].slice(-500);
+      const diger = r.reddedilen.length - onayGereken.length;
+      bildir((onayGereken.length ? onayGereken.length + " işlem yönetici onayı bekliyor (Ayarlar > Hesap). " : "") + (diger ? diger + " kayıt gönderilemedi: " + (r.reddedilen.find(x => x.neden !== "Yönetici onayı gerekli") || {}).neden : ""), 6000);
+    }
     kaydet();
   }
 }
+
+// ---------- Satış personeli kısıtları ve yönetici onayı ----------
+// Telefonda satış personeli (kasiyer) varsayılan olarak ürün/fiyat/kategori değiştiremez ve satış dışı stok hareketi yazamaz.
+// Yönetici bilgisayardaki programda Kullanıcılar > Güvenlik'ten izin verebilir ya da burada yönetici şifresiyle 24 saatlik onay verir.
+const onayGecerli = () => S.onay && S.onay.id && new Date(S.onay.bitis).getTime() > Date.now() + 60000;
+function kisitliMi(tur) {
+  if (!S.oturum) return false; // eski oturumda kurallar eski sürümdeki gibi
+  if (S.kullanici && S.kullanici.rol === "yonetici") return false;
+  const iz = S.izinler || {};
+  if (tur === "cari") return !iz.kasiyerCari; // cari ödeme / borç ekleme (bilgisayardaki "kasiyerCariIslem" ayarı)
+  if (tur === "fiyat") return true;           // fiyat düşürme sınırı her satış personeli oturumunda geçerli
+  return tur === "urun" ? !iz.kasiyerUrun : !iz.kasiyerStok;
+}
+// Satış personelinin onaysız yapabileceği en fazla fiyat düşürme yüzdesi (bilgisayardaki ayar; yoksa %10). Kural yetki.js ile aynı.
+function fiyatSiniri() {
+  const h = (S.izinler || {}).kasiyerIndirimSiniri, v = Number(h);
+  return h === undefined || h === null || h === "" || !Number.isFinite(v) ? 10 : Math.min(100, Math.max(0, v));
+}
+const fiyatOnayGerekir = (fiyat, liste, sinir) => !(fiyat > 0) || (liste > 0 && fiyat < liste * (1 - sinir / 100) - 0.005);
+// Satış personeli için her zaman serbest cari işlemleri: satışa bağlı borç, tahsilat, iade
+const cariOnayGerekir = veri => { const i = veri && veri.islem; return kisitliMi("cari") && !(i === "tahsilat" || ((i === "satis" || i === "iade") && veri.satis_id)); };
+// Tek işlemlik yönetici onayı (cari ödeme/borç, fiyat düşürme): 24 saatlik genel onay olarak saklanmaz.
+// Sonuç: { id, yonetici } ya da null (vazgeçildi)
+function tekSeferlikOnay(islemAdi, aciklama) {
+  // Açık ekranın (sepet, cari formu) yerine açılır; çağıran, sonuçtan sonra kendi ekranını yeniden çizer
+  return new Promise(bitir => {
+    sayfaAc(`<h2>Yönetici onayı gerekli</h2><div class="icerik">
+      <p style="margin:0 0 10px;font-size:14px">${kac(aciklama || islemAdi + " için yetkiniz yok.")}</p>
+      <p style="margin:0 0 10px;font-size:12px;color:var(--soluk)">Yönetici kullanıcı adını ve şifresini yazarsa bu işlem bir kez yapılır. Yönetici izni bilgisayardaki programda Kullanıcılar > Güvenlik bölümünden kalıcı olarak da açabilir.</p>
+      <input id="to-kadi" placeholder="Yönetici kullanıcı adı" autocomplete="off" autocapitalize="none">
+      <input id="to-sifre" type="password" placeholder="Yönetici şifresi" autocomplete="off" style="margin-top:8px">
+      <div class="hata" id="to-hata"></div></div>
+      <div class="alt"><button class="btn" id="to-iptal">Vazgeç</button><button class="btn ana" id="to-onay">Onayla</button></div>`, () => {
+      $("to-iptal").onclick = () => { kapat(); bitir(null); };
+      $("to-onay").onclick = async () => {
+        const kadi = $("to-kadi").value.trim(), sifre = $("to-sifre").value;
+        if (!kadi || !sifre) return ($("to-hata").textContent = "Yönetici kullanıcı adını ve şifresini yazın");
+        if (!navigator.onLine) return ($("to-hata").textContent = "Yönetici onayı için internet bağlantısı gerekli");
+        $("to-onay").disabled = true;
+        try {
+          const r = oturumYaniti(await rpc("bulut_yonetici_onay", { p_oturum: S.oturum, p_kadi: kadi, p_sifre: sifre }));
+          if (!r.ok) { $("to-hata").textContent = r.hata || "Onaylanamadı"; $("to-onay").disabled = false; return; }
+          kapat(); bitir({ id: r.onay, yonetici: r.yonetici || "" });
+        } catch (e) {
+          if (e.oturumBitti) { kapat(); bitir(null); return oturumBitti(e.message); }
+          $("to-hata").textContent = e.durum === 404 ? "Bulut henüz bu özelliği desteklemiyor, yöneticinize haber verin" : e.message; $("to-onay").disabled = false;
+        }
+      };
+      $("to-kadi").focus();
+    });
+  });
+}
+function onayGerekirMi(tablo, veri) {
+  if (tablo === "cari_hareketler") return cariOnayGerekir(veri);
+  if (tablo === "urunler" || tablo === "kategoriler") return kisitliMi("urun");
+  if (tablo === "stok_hareketleri") { const t = veri && veri.tur; if (t === "satis" || t === "iade") return false; return t === "giris" ? kisitliMi("urun") && kisitliMi("stok") : kisitliMi("stok"); }
+  return false;
+}
+// İzin yoksa yönetici kullanıcı adı + şifresi istenir; onay verilirse true döner
+function yetkiIste(tur, islemAdi) {
+  if (!kisitliMi(tur) || onayGecerli()) return Promise.resolve(true);
+  return new Promise(coz => {
+    const bitir = s => { kapat(); coz(s); };
+    sayfaAc(`<h2>Yönetici onayı gerekli</h2><div class="icerik">
+      <p style="margin:0 0 10px;font-size:14px">${kac(islemAdi)} için yetkiniz yok. Satış personeli telefonda ürün, fiyat ve stok değişikliği yapamaz. Yönetici kullanıcı adı ve şifresini yazarsa bu telefonda 24 saat boyunca yapabilirsiniz.</p>
+      <p style="margin:0 0 10px;font-size:12px;color:var(--soluk)">Yönetici bu izni bilgisayardaki programda Kullanıcılar > Güvenlik bölümünden kalıcı olarak da açabilir.</p>
+      <input id="yo-kadi" placeholder="Yönetici kullanıcı adı" autocomplete="off" autocapitalize="none">
+      <input id="yo-sifre" type="password" placeholder="Yönetici şifresi" autocomplete="off" style="margin-top:8px">
+      <div class="hata" id="yo-hata"></div></div>
+      <div class="alt"><button class="btn" id="yo-iptal">Vazgeç</button><button class="btn ana" id="yo-onay">Onayla</button></div>`, () => {
+      $("yo-iptal").onclick = () => bitir(false);
+      $("yo-onay").onclick = async () => {
+        const kadi = $("yo-kadi").value.trim(), sifre = $("yo-sifre").value;
+        if (!kadi || !sifre) return ($("yo-hata").textContent = "Yönetici kullanıcı adı ve şifresini yazın");
+        if (!navigator.onLine) return ($("yo-hata").textContent = "Yönetici onayı için internet bağlantısı gerekli");
+        $("yo-onay").disabled = true;
+        try {
+          const r = oturumYaniti(await rpc("bulut_yonetici_onay", { p_oturum: S.oturum, p_kadi: kadi, p_sifre: sifre }));
+          if (!r.ok) { $("yo-hata").textContent = r.hata || "Onaylanamadı"; $("yo-onay").disabled = false; return; }
+          S.onay = { id: r.onay, bitis: r.bitis, yonetici: r.yonetici || "" };
+          onayBekleyenleriGonder();
+          kaydet(); bildir("Yönetici onayı alındı (24 saat geçerli)", 3000); bitir(true);
+        } catch (e) {
+          if (e.oturumBitti) { bitir(false); return oturumBitti(e.message); }
+          $("yo-hata").textContent = e.durum === 404 ? "Bulut henüz bu özelliği desteklemiyor, yöneticinize haber verin" : e.message; $("yo-onay").disabled = false;
+        }
+      };
+    });
+  });
+}
+// Daha önce onay gerektiği için reddedilen işlemler, onay alınınca yeniden gönderilir
+function onayBekleyenleriGonder() {
+  const l = S.onayBekleyen || [];
+  if (!l.length) return;
+  const kalan = [];
+  for (const k of l) {
+    if (!onayGerekirMi(k.tablo, k.veri)) S.kuyruk.push({ ...k, g: Date.now() }); // yönetici bu arada izni açmış
+    else if (onayGecerli()) S.kuyruk.push({ ...k, onay: S.onay.id, g: Date.now() });
+    else kalan.push(k);
+  }
+  S.onayBekleyen = kalan;
+  kaydet(); esitle(true);
+}
+function oturumBitti(mesaj) {
+  S.oturum = ""; cikis();
+  $("g-hata").textContent = mesaj || "Oturumun süresi doldu. Lütfen yeniden giriş yapın.";
+}
+// Kasa (cihaz) numarası bulutta kayıtlıdır: aynı işletmede iki telefon aynı numarayı kullanmaz (fiş numaraları ve kayıt
+// numaraları çakışmasın, telefonlar birbirinin kayıtlarını görsün). Bu telefonun numarası başka bir telefonda kayıtlıysa
+// bulut boş bir numara verir. Bulut tarafı (bulut_cihaz_no) henüz kurulmadıysa eski numarayla devam edilir.
+function rastgeleKimlik() {
+  try { const b = new Uint8Array(16); crypto.getRandomValues(b); return Array.from(b, x => x.toString(16).padStart(2, "0")).join(""); }
+  catch (e) { let s = ""; while (s.length < 32) s += Math.floor(Math.random() * 16).toString(16); return s; }
+}
+async function cihazNoKaydet() {
+  if (!S.oturum || !S.hesap) return; // eski oturum (lisans anahtarıyla) bu numarayı kaydedemez; yeniden girişte kaydedilir
+  if (S.cihazKayit === S.hesap + ":" + S.cihaz) return;
+  if (S.cihazNoYok && Date.now() - S.cihazNoYok < 6 * 3600000) return;
+  if (!S.cihazKimlik) { S.cihazKimlik = rastgeleKimlik(); kaydet(); }
+  let r;
+  try { r = await rpc("bulut_cihaz_no", { p_oturum: S.oturum, p_kimlik: S.cihazKimlik, p_mevcut: S.cihaz }); }
+  catch (e) { if (e.durum === 404) { S.cihazNoYok = Date.now(); kaydet(); } return; }
+  if (!r || !r.ok) return;
+  const no = Number(r.no);
+  if (!Number.isInteger(no) || no < 1 || no > 999) return;
+  if (no !== S.cihaz) {
+    const eski = S.cihaz;
+    S.cihaz = no;
+    bildir(`Bu telefonun kasa numarası (M${eski}) başka bir telefonda da kullanılıyordu. Yeni kasa numarası: M${no}.`, 7000);
+  }
+  S.cihazKayit = S.hesap + ":" + S.cihaz; delete S.cihazNoYok; kaydet();
+}
 let esitleniyor = false;
 async function esitle(sessiz) {
-  if (esitleniyor || !S.anahtar || !S.kullanici) return;
+  if (esitleniyor || !oturumVar() || !S.kullanici) return;
   esitleniyor = true;
+  let basarili = false;
   try {
-    await it(); await cek(); try { await cekDukkan(); } catch (e) { /* canlı takip alınamazsa ana eşitleme bozulmaz */ } kaydet(); cevrimici = true; durumYaz();
+    try { await cihazNoKaydet(); } catch (e) { /* numara kaydı eşitlemeyi durdurmaz */ }
+    await it(); await cek(); try { await cekDukkan(); } catch (e) { if (e.oturumBitti) throw e; /* canlı takip alınamazsa ana eşitleme bozulmaz */ } depoBuda(false); kaydet(); cevrimici = true; durumYaz();
+    basarili = true;
     ekranCiz();
-  } catch (e) { cevrimici = false; durumYaz(e.message); if (!sessiz) bildir("Eşitlenemedi: " + e.message); }
+  } catch (e) {
+    if (e.oturumBitti) { esitleniyor = false; oturumBitti(e.message); return false; }
+    cevrimici = false; durumYaz(e.message); if (!sessiz) bildir("Eşitlenemedi: " + e.message);
+  }
   esitleniyor = false;
+  return basarili;
 }
 function durumYaz(hata) {
   $("u-durum").className = "durum " + (cevrimici ? "acik" : "kapali");
@@ -368,17 +625,36 @@ async function girisYap() {
   if (!kadi || !sifre) return ($("g-hata").textContent = "Tüm alanları doldurun");
   $("g-giris").disabled = true; $("g-giris").textContent = "Giriş yapılıyor...";
   try {
-    // Kullanıcı adı + şifre ile giriş: işletme (lisans) bulutta kullanıcıdan bulunur
-    const r = await rpc("bulut_giris_kullanici", { p_kadi: kadi, p_sifre_hash: sha256(sifre) });
-    const anahtar = r.anahtar;
-    if (!r.ok) throw new Error(r.hata || "Giriş yapılamadı");
-    if (S.anahtar && S.anahtar.replace(/\D/g, "") !== anahtar.replace(/\D/g, "")) S = { ...S, urunler: [], kategoriler: [], musteriler: [], cari: [], tabanStok: {}, kuyruk: [], satislarim: [], sira: 0 };
-    S.anahtar = anahtar; S.kullanici = r.kullanici; kaydet();
+    // Kullanıcı adı + şifre ile giriş: şifrenin kendisi (TLS üzerinden) gönderilir, bulut kullanıcı başına tuzlu özetle doğrular
+    // ve kullanıcıya bağlı bir oturum belirteci verir. Bulut henüz güncellenmediyse (yeni giriş yoksa) eski giriş kullanılır.
+    let r, yeni = true;
+    try { r = await rpc("bulut_giris_v2", { p_kadi: kadi, p_sifre: sifre, p_cihaz: "tel-" + S.cihaz }); }
+    catch (e1) { if (e1.durum !== 404) throw e1; yeni = false; }
+    if (!yeni) r = await rpc("bulut_giris_kullanici", { p_kadi: kadi, p_sifre_hash: sha256(sifre) });
+    if (!r || !r.ok) throw new Error((r && r.hata) || "Giriş yapılamadı");
+    if (!yeni && !r.anahtar) throw new Error("Giriş yapılamadı");
+    const yeniHesap = yeni ? String(r.hesap || "") : sha256(String(r.anahtar).replace(/\D/g, "")).slice(0, 16);
+    const eskiHesap = hesapKimligi();
+    // Başka işletmeye geçmeden önce önceki işletmenin gönderilmemiş satış/stok/cari kayıtları gönderilir; gönderilemezse giriş yapılmaz (kayıtlar silinmesin)
+    if (eskiHesap && eskiHesap !== yeniHesap && S.kuyruk.length) {
+      try { if (!oturumVar()) throw new Error("oturum yok"); await it(); } catch (e2) { throw new Error("Bu telefonda önceki işletmeye gönderilmemiş " + S.kuyruk.length + " kayıt var. İnternete bağlanıp önceki hesapla giriş yapın ve eşitleyin, sonra başka işletmeyle giriş yapın."); }
+    }
+    if (eskiHesap && eskiHesap !== yeniHesap) S = { ...S, urunler: [], kategoriler: [], musteriler: [], cari: [], cariDevir: {}, cariDevirKayit: {}, cihazKayit: "", tabanStok: {}, kuyruk: [], onayBekleyen: [], satislarim: [], sira: 0, dukSatis: {}, dukOdeme: {}, dukParca: {}, dukKalem: {}, dukSira: 0, dukZaman: 0, isletme: "", pcSon: 0, pcHata: "", ayar: Object.fromEntries(Object.entries(S.ayar || {}).filter(([a]) => !/^fis/.test(a))) }; // önceki işletmenin fişleri, imleçleri ve fiş bilgileri yeni işletmeye taşınmasın
+    if (yeni) {
+      if (S.oturum && S.oturum !== r.oturum) rpc("bulut_cikis", { p_oturum: S.oturum }).catch(() => {});
+      // Lisans anahtarı artık telefonda tutulmaz
+      S.oturum = r.oturum; S.hesap = yeniHesap; S.anahtar = ""; S.izinler = r.izinler || {};
+    } else { S.anahtar = r.anahtar; S.oturum = ""; S.hesap = ""; S.izinler = {}; }
+    S.onay = null; // yönetici onayı onu alan kullanıcının oturumuna aittir
+    S.kullanici = r.kullanici; kaydet();
     uygulamayiAc();
   } catch (e) { $("g-hata").textContent = e.message; }
   $("g-giris").disabled = false; $("g-giris").textContent = "Giriş yap";
 }
-function cikis() { S.kullanici = null; sepet = []; kaydet(); kapat(); $("uygulama").hidden = true; $("giris").hidden = false; }
+function cikis() {
+  // Oturum belirteci bulutta da kapatılır. İşletme kimliği (S.hesap) kalır: gönderilmemiş kayıtlar başka işletmeye karışmasın
+  if (S.oturum) { rpc("bulut_cikis", { p_oturum: S.oturum }).catch(() => {}); S.oturum = ""; }
+  S.onay = null; S.kullanici = null; sepet = []; kaydet(); kapat(); $("uygulama").hidden = true; $("giris").hidden = false; }
 function uygulamayiAc() {
   $("giris").hidden = true; $("uygulama").hidden = false;
   $("u-kim").textContent = S.kullanici.ad_soyad;
@@ -393,7 +669,8 @@ const trKucuk = s => String(s == null ? "" : s).toLocaleLowerCase("tr");
 const yerelGun = iso => { const d = new Date(iso); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const kritikMi = u => Number(u.kritik_stok) > 0 && u.stok > 0 && u.stok <= Number(u.kritik_stok);
 const aktifUrunler = () => S.urunler.filter(u => u.aktif && !u.silindi);
-function kuyrugaEkle(tablo, veri) { S.kuyruk.push({ tablo, kid: veri.id, veri, g: Date.now() }); return veri; }
+// onayId: tek işlemlik yönetici onayı (cari ödeme/borç); verilmezse kısıtlı kayda geçerli 24 saatlik onay eklenir
+function kuyrugaEkle(tablo, veri, onayId) { S.kuyruk.push({ tablo, kid: veri.id, veri, g: Date.now(), ...(onayId ? { onay: onayId } : onayGerekirMi(tablo, veri) && onayGecerli() ? { onay: S.onay.id } : {}) }); return veri; }
 function sekmeyeGec(ad) {
   sekme = ad;
   SEKMELER.forEach(s => { $("t-" + s).hidden = s !== ad; });
@@ -406,7 +683,13 @@ function ekranCiz() {
   const sp = sepet.reduce((t, s) => t + s.adet, 0), kr = aktifUrunler().filter(kritikMi).length;
   $("rz-sepet").hidden = !sp; $("rz-sepet").textContent = sp;
   $("rz-stok").hidden = !kr; $("rz-stok").textContent = kr;
-  if (sekme === "ana") anaCiz(); else if (sekme === "kasa") kasaCiz(); else if (sekme === "fiyat") fiyatCiz(); else if (sekme === "urun") urunCiz(); else if (sekme === "musteri") musteriCiz(); else if (sekme === "stok") stokCiz(); else if (sekme === "ayar") ayarCiz();
+  if (sekme === "ana") anaCiz(); else if (sekme === "kasa") kasaCiz(); else if (sekme === "fiyat") fiyatCiz(); else if (sekme === "urun") urunCiz(); else if (sekme === "musteri") musteriCiz(); else if (sekme === "stok") stokCiz(); else if (sekme === "ayar") ayarYenidenCiz();
+}
+// Ayarlar sekmesi, kullanıcı bir alana yazarken (odak sekmedeki bir alandaysa) eşitleme sonrası yeniden çizilmez: yazılan metin silinmesin
+function ayarYenidenCiz() {
+  const odak = document.activeElement, kutu = $("t-ayar");
+  if (odak && kutu && kutu.contains(odak) && /^(INPUT|TEXTAREA|SELECT)$/.test(odak.tagName) && kutu.innerHTML) { durumYaz(); return; }
+  ayarCiz();
 }
 function donut(parcalar, merkez, alt) {
   const r = 42, c = 2 * Math.PI * r, top = parcalar.reduce((t, p) => t + p.v, 0);
@@ -437,6 +720,12 @@ function ayarCiz() {
       <div class="ayar-satir"><span>Kullanıcı</span><b>${kac(S.kullanici.ad_soyad)} (${kac(S.kullanici.rol === "yonetici" ? "Yönetici" : "Satış")})</b></div>
       <div class="ayar-satir"><span>Cihaz / kasa no</span><b>M${S.cihaz}</b></div>
       <div class="ayar-satir"><span>Eşitleme</span><b>${cevrimici ? "Çevrimiçi" : "Çevrimdışı"} · bekleyen ${S.kuyruk.length}</b></div>
+      ${S.oturum && S.kullanici.rol !== "yonetici" ? `<div class="ayar-satir"><span>Ürün/fiyat değiştirme</span><b>${kisitliMi("urun") ? (onayGecerli() ? "Yönetici onaylı" : "Yönetici onayı gerekir") : "Açık"}</b></div>
+      <div class="ayar-satir"><span>Stok düzeltme</span><b>${kisitliMi("stok") ? (onayGecerli() ? "Yönetici onaylı" : "Yönetici onayı gerekir") : "Açık"}</b></div>
+      <div class="ayar-satir"><span>Cari ödeme / borç ekleme</span><b>${kisitliMi("cari") ? "Her işlemde yönetici onayı" : "Açık"}</b></div>
+      <div class="ayar-satir"><span>Onaysız fiyat düşürme</span><b>en fazla %${sayi(fiyatSiniri())}</b></div>` : ""}
+      ${(S.onayBekleyen || []).length ? `<div style="margin-top:8px;font-size:13px">${S.onayBekleyen.length} işlem yönetici onayı bekliyor.</div><button class="btn" id="ay-onay-al" style="margin-top:6px;width:100%">Yönetici onayıyla gönder</button>` : ""}
+      ${!S.oturum && S.yeniGirisVar ? `<div style="margin-top:8px;font-size:13px;color:var(--uyari)">Güvenlik güncellemesi: çıkış yapıp kullanıcı adı ve şifrenizle yeniden giriş yapın.</div>` : ""}
     </div>
     <div class="kutu"><h3>Görünüm ve ses</h3>
       <div style="margin-bottom:10px"><div class="segment" id="ay-tema"><button data-t="sistem">Sistem</button><button data-t="light">Açık</button><button data-t="dark">Koyu</button></div></div>
@@ -458,7 +747,7 @@ function ayarCiz() {
       <div style="margin-top:8px"><button class="btn" id="ay-yedek" style="width:100%">Telefon yedeği (JSON)</button></div>
     </div>
     <div class="kutu"><h3>Uygulama</h3>
-      <div class="ayar-satir"><span>Sürüm</span><b>${SURUM === "__SURUM__" ? "geliştirme" : SURUM}</b></div>
+      <div class="ayar-satir"><span>Sürüm</span><b>${ANDROID ? "Android " + kac(androidSurumAdi()) : SURUM === "__SURUM__" ? "geliştirme" : SURUM}</b></div>
       <button class="btn" id="ay-guncelle" style="width:100%;margin-top:6px">Güncellemeleri denetle</button>
     </div>
     <button class="btn" id="ay-cikis" style="color:var(--kirmizi);width:100%">Çıkış yap</button>`;
@@ -467,10 +756,27 @@ function ayarCiz() {
   $("ay-tit").onchange = e => ayarYaz("titresim", e.target.checked);
   $("ay-fis-kaydet").onclick = () => { ayarYaz("fisIsletme", $("ay-fis-isletme").value.trim()); ayarYaz("fisAdres", $("ay-fis-adres").value.trim()); ayarYaz("fisTel", $("ay-fis-tel").value.trim()); ayarYaz("fisNot", $("ay-fis-not").value.trim()); bildir("Fiş ayarları kaydedildi"); };
   $("ay-kat").onclick = kategoriYonet;
+  if ($("ay-onay-al")) $("ay-onay-al").onclick = async () => {
+    onayBekleyenleriGonder();
+    if ((S.onayBekleyen || []).length && await yetkiIste(kisitliMi("urun") ? "urun" : "stok", "Bekleyen işlemleri göndermek")) onayBekleyenleriGonder();
+    ayarCiz();
+  };
   $("ay-musteri-ekle").onclick = musteriEkleSayfasi;
   $("ay-esitle").onclick = async () => { await esitle(false); bildir("Eşitleme tamamlandı"); ayarCiz(); };
-  $("ay-yenile").onclick = async () => { if (S.kuyruk.length && !confirm("Gönderilmemiş kayıtlar var; önce gönderilecek. Devam edilsin mi?")) return; S.sira = 0; S.urunler = []; S.kategoriler = []; S.musteriler = []; S.cari = []; kaydet(); ekranCiz(); await esitle(false); bildir("Veriler yeniden indirildi"); ayarCiz(); };
-  $("ay-yedek").onclick = () => { try { const b = new Blob([JSON.stringify(S)], { type: "application/json" }), x = document.createElement("a"); x.href = URL.createObjectURL(b); x.download = "softnest-mobil-yedek.json"; x.click(); } catch (e) { bildir("Yedek alınamadı"); } };
+  $("ay-yenile").onclick = async () => {
+    if (!navigator.onLine) return bildir("İnternet bağlantısı yok; veriler yeniden indirilemez");
+    if (S.kuyruk.length && !confirm("Gönderilmemiş kayıtlar var; önce gönderilecek. Devam edilsin mi?")) return;
+    // Eski listeler indirme başarıyla bitene kadar saklanır: bağlantı koparsa telefon ürünsüz kalmasın
+    // Arka planda süren eşitleme önce biter (yoksa onun yanıtı boşaltılan listelere yazılıp imleci ileri taşır)
+    for (let i = 0; esitleniyor && i < 600; i++) await new Promise(r => setTimeout(r, 100));
+    if (esitleniyor) return bildir("Eşitleme sürüyor, biraz sonra tekrar deneyin");
+    const eski = { sira: S.sira, urunler: S.urunler, kategoriler: S.kategoriler, musteriler: S.musteriler, cari: S.cari, cariDevir: S.cariDevir, cariDevirKayit: S.cariDevirKayit };
+    S.sira = 0; S.urunler = []; S.kategoriler = []; S.musteriler = []; S.cari = []; S.cariDevir = {}; S.cariDevirKayit = {};
+    const tamam = await esitle(false);
+    if (!tamam) { Object.assign(S, eski); kaydet(); ekranCiz(); ayarCiz(); return bildir("Veriler indirilemedi, eski liste korundu"); }
+    bildir("Veriler yeniden indirildi"); ayarCiz();
+  };
+  $("ay-yedek").onclick = () => dosyaKaydet("softnest-mobil-yedek-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(S), "application/json");
   $("ay-guncelle").onclick = async () => { guncellemeSoruldu = false; $("guncelleme").hidden = true; await surumDenetle(true); if ($("guncelleme").hidden) bildir("Uygulama güncel", 1800); };
   $("ay-cikis").onclick = () => { if (!S.kuyruk.length || confirm("Gönderilmemiş kayıtlar var. Yine de çıkılsın mı? (Telefonda kalır, tekrar girince gönderilir)")) cikis(); };
 }
@@ -497,14 +803,15 @@ function urunBarkodBul(kod) {
   const u = aktifUrunler().find(x => x.barkod === kod);
   if (u) urunFormu(u.id); else { bildir("Kayıtlı değil, yeni ürün olarak ekleyin", 2000); urunFormu(null, kod); }
 }
-function urunFormu(id, yeniBarkod) {
+async function urunFormu(id, yeniBarkod) {
+  if (!await yetkiIste("urun", id ? "Ürün ve fiyat değiştirmek" : "Yeni ürün eklemek")) return;
   const u = id ? S.urunler.find(x => x.id === id) : null;
   sayfaAc(`<h2>${u ? "Ürünü düzenle" : "Yeni ürün"}</h2><div class="icerik">
     <div class="arama-satir"><input id="uf-barkod" placeholder="Barkod (boşsa otomatik)" value="${kac(u ? u.barkod : yeniBarkod || "")}" inputmode="numeric"><button class="btn" id="uf-kamera" type="button" aria-label="Barkodu kamerayla oku">📷</button></div>
     <input id="uf-ad" placeholder="Ürün adı" value="${kac(u ? u.ad : "")}">
     <select id="uf-kat"><option value="">Kategori yok</option>${S.kategoriler.map(k => `<option value="${k.id}" ${u && u.kategori_id === k.id ? "selected" : ""}>${kac(k.ad)}</option>`).join("")}</select>
-    <div class="iki"><input id="uf-satis" type="number" inputmode="decimal" placeholder="Satış fiyatı" value="${u ? u.satis_fiyati : ""}"><input id="uf-alis" type="number" inputmode="decimal" placeholder="Alış fiyatı" value="${u ? u.alis_fiyati || "" : ""}"></div>
-    <div class="iki" style="margin-top:10px"><input id="uf-kdv" type="number" inputmode="numeric" placeholder="KDV %" value="${u ? u.kdv_orani : 20}"><input id="uf-kritik" type="number" inputmode="decimal" placeholder="Kritik stok" value="${u ? u.kritik_stok || "" : ""}"></div>
+    <div class="iki"><input id="uf-satis" type="number" inputmode="decimal" placeholder="Satış fiyatı" value="${u ? kac(u.satis_fiyati) : ""}"><input id="uf-alis" type="number" inputmode="decimal" placeholder="Alış fiyatı" value="${u ? kac(u.alis_fiyati || "") : ""}"></div>
+    <div class="iki" style="margin-top:10px"><input id="uf-kdv" type="number" inputmode="numeric" placeholder="KDV %" value="${u ? kac(u.kdv_orani) : 20}"><input id="uf-kritik" type="number" inputmode="decimal" placeholder="Kritik stok" value="${u ? kac(u.kritik_stok || "") : ""}"></div>
     ${u ? "" : '<input id="uf-stok" type="number" inputmode="decimal" placeholder="Açılış stoğu" style="margin-top:10px">'}
     <div class="hata" id="uf-hata"></div></div>
     <div class="alt"><button class="btn" id="uf-iptal">Vazgeç</button><button class="btn ana" id="uf-kaydet">Kaydet</button></div>`, () => {
@@ -516,9 +823,10 @@ function urunFormu(id, yeniBarkod) {
       if ($("uf-satis").value === "" || !(satis >= 0)) return ($("uf-hata").textContent = "Satış fiyatını girin");
       let barkod = $("uf-barkod").value.trim();
       if (barkod && S.urunler.some(x => x.barkod === barkod && x.id !== (u && u.id) && !x.silindi)) return ($("uf-hata").textContent = "Bu barkod başka üründe kayıtlı");
-      if (!barkod) { const son = Math.max(0, ...S.urunler.map(x => /^U\d+$/.test(x.barkod || "") ? Number(x.barkod.slice(1)) : 0)); barkod = "U" + String(son + 1).padStart(6, "0"); }
+      if (!barkod) { const on = "U" + S.cihaz + "-", son = Math.max(0, ...S.urunler.map(x => String(x.barkod || "").startsWith(on) ? Number(String(x.barkod).slice(on.length)) || 0 : 0)); barkod = on + String(son + 1).padStart(5, "0"); } // cihaz önekli: bilgisayarın ve öbür telefonların otomatik koduyla çakışmaz
       const alanlar = { barkod, ad, kategori_id: $("uf-kat").value ? Number($("uf-kat").value) : null, satis_fiyati: satis, alis_fiyati: Number($("uf-alis").value) || 0, kdv_orani: $("uf-kdv").value === "" ? 20 : Number($("uf-kdv").value), kritik_stok: Number($("uf-kritik").value) || 0 };
-      if (u) { Object.assign(u, alanlar); kuyrugaEkle("urunler", { ...u }); bildir("Ürün güncellendi"); }
+      const guncel = u ? (S.urunler.find(x => x.id === u.id) || u) : null;
+      if (guncel) { Object.assign(guncel, alanlar); const { stok, ...gonderilen } = guncel; kuyrugaEkle("urunler", gonderilen); bildir("Ürün güncellendi"); }
       else {
         const yeni = { id: yeniId("urunler"), ...alanlar, birim: "adet", stok: 0, aktif: 1 };
         S.urunler.push(yeni); kuyrugaEkle("urunler", { ...yeni });
@@ -530,7 +838,8 @@ function urunFormu(id, yeniBarkod) {
     };
   });
 }
-function kategoriYonet() {
+async function kategoriYonet() {
+  if (!await yetkiIste("urun", "Kategori eklemek ve değiştirmek")) return;
   const ciz = () => {
     sayfaAc(`<h2>Kategoriler <button class="btn" id="kt-kapat" style="height:36px">Kapat</button></h2><div class="icerik">
       ${S.kategoriler.map(k => `<div class="liste-satir" data-k="${k.id}"><div class="bilgi"><b>${kac(k.ad)}</b><small>${S.urunler.filter(u => u.kategori_id === k.id && u.aktif && !u.silindi).length} ürün · adı değiştirmek için dokunun</small></div></div>`).join("") || '<div class="bos" style="padding:24px 0">Kategori yok</div>'}
@@ -544,7 +853,7 @@ function kategoriYonet() {
 }
 
 // ---------- Ana ekran ----------
-function cariBakiye(id) { return S.cari.reduce((t, h) => h.musteri_id !== id ? t : t + (h.tur === "borc" ? h.tutar : -h.tutar), 0); }
+function cariBakiye(id) { return ((S.cariDevir || {})[id] || 0) + S.cari.reduce((t, h) => h.musteri_id !== id ? t : t + (h.tur === "borc" ? h.tutar : -h.tutar), 0); }
 // Tüm kasalar: bugünkü ciro, ödeme dağılımı, dünle karşılaştırma ve son satışlar (bu telefon dahil)
 function dukkanKutusu() {
   const hepsi = new Map();
@@ -564,7 +873,7 @@ function dukkanKutusu() {
     <div class="halkalar" style="margin-top:10px">${donut([{ v: topla(b, "nakit"), c: "#1e8e4e" }, { v: topla(b, "kart"), c: "#3b6ab3" }, { v: topla(b, "acik_hesap"), c: "#e0953a" }], b.length, "satış")}
       <div class="lejant"><div><i style="background:#1e8e4e"></i>Nakit<b>${para(topla(b, "nakit"))}</b></div><div><i style="background:#3b6ab3"></i>Kart<b>${para(topla(b, "kart"))}</b></div><div><i style="background:#e0953a"></i>Açık hesap<b>${para(topla(b, "acik_hesap"))}</b></div></div></div>
     <div style="margin-top:10px;font-size:13px;opacity:.75">${kasalar.length ? "Bugün satış yapan kasa: " + kasalar.map(kac).join(", ") : "Bugün henüz satış yok"}</div>
-    ${tum.slice(0, 6).map(x => `<div class="liste-satir" data-fis="${kac(x.fis_no)}"><div class="bilgi"><b>${kac(x.fis_no)}</b><small>${new Date(x.tarih).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })} · ${kac(x.kasa)} · ${YONTEM[x.yontem] || x.yontem || ""}</small></div><b>${para(x.toplam)}</b></div>`).join("")}
+    ${tum.slice(0, 6).map(x => `<div class="liste-satir" data-fis="${kac(x.fis_no)}"><div class="bilgi"><b>${kac(x.fis_no)}</b><small>${new Date(x.tarih).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })} · ${kac(x.kasa)} · ${kac(YONTEM[x.yontem] || x.yontem || "")}</small></div><b>${para(x.toplam)}</b></div>`).join("")}
   </div>`;
 }
 function anaCiz() {
@@ -703,8 +1012,15 @@ function musteriDetay(id) {
 }
 // Tahsilat, ödeme ve borç ekleme: tutar sınırı yoktur. Ödeme borcumuzu düşürür, borcumuz yoksa kişinin borcuna eklenir
 const CARI_FORM = { tahsilat: { ad: "Tahsilat", tur: "tahsilat" }, musteri_odeme: { ad: "Ödeme", tur: "borc" }, borc_duzeltme: { ad: "Borç ekle", tur: "borc" } };
-function cariIslemSayfasi(id, islem) {
+// Satış personeli için "Ödeme" ve "Borç ekle" yönetici ayarına bağlıdır (varsayılan kapalı): onay her işlem için ayrı istenir
+async function cariIslemSayfasi(id, islem, onay) {
+  if (onay === undefined && cariOnayGerekir({ islem })) {
+    const o = await tekSeferlikOnay(CARI_FORM[islem].ad, `Satış personeli telefonda "${CARI_FORM[islem].ad}" işlemini yapamaz. Tahsilat her zaman açıktır.`);
+    if (!o) return musteriDetay(id);
+    return cariIslemSayfasi(id, islem, o);
+  }
   const m = S.musteriler.find(x => x.id === id), b = cariBakiye(id), c = CARI_FORM[islem], yontemli = islem !== "borc_duzeltme";
+  if (!m) return kapat();
   sayfaAc(`<h2>${c.ad} · ${kac(m.ad_soyad)}</h2><div class="icerik"><div class="toplam-satir"><span>${b < -0.005 ? "Borcumuz" : "Mevcut borç"}</span><span>${para(Math.abs(b))}</span></div>
     <input id="th-tutar" type="number" inputmode="decimal" placeholder="Tutar">
     ${yontemli ? '<select id="th-yontem"><option value="nakit">Nakit</option><option value="kart">Kart</option><option value="havale">Havale / EFT</option></select>' : ""}<input id="th-not" placeholder="Açıklama (isteğe bağlı)"><div class="hata" id="th-hata"></div></div>
@@ -713,7 +1029,7 @@ function cariIslemSayfasi(id, islem) {
     $("th-kaydet").onclick = () => {
       const t = Math.round(Number($("th-tutar").value) * 100) / 100;
       if (!(t > 0)) return ($("th-hata").textContent = "Tutarı girin");
-      const h = kuyrugaEkle("cari_hareketler", { id: yeniId("cari_hareketler"), musteri_id: id, tur: c.tur, tutar: t, satis_id: null, aciklama: $("th-not").value.trim() || c.ad + " (mobil)", islem, yontem: yontemli ? $("th-yontem").value : null, kullanici_id: S.kullanici.id, tarih: new Date().toISOString() });
+      const h = kuyrugaEkle("cari_hareketler", { id: yeniId("cari_hareketler"), musteri_id: id, tur: c.tur, tutar: t, satis_id: null, aciklama: $("th-not").value.trim() || c.ad + " (mobil)", islem, yontem: yontemli ? $("th-yontem").value : null, kullanici_id: S.kullanici.id, tarih: new Date().toISOString(), ...(onay && onay.yonetici ? { onaylayan: onay.yonetici } : {}) }, onay && onay.id);
       S.cari.push({ id: h.id, musteri_id: id, tur: c.tur, tutar: t, tarih: h.tarih, aciklama: h.aciklama, islem, yontem: h.yontem });
       kaydet(); kapat(); ekranCiz(); durumYaz(); bildir(c.ad + " kaydedildi: " + para(t)); esitle(true);
     };
@@ -755,16 +1071,23 @@ function stokCiz() {
   $("sk-liste").innerHTML = l.map(x => `<div class="liste-satir" data-s="${x.id}"><div class="bilgi"><b>${kac(x.ad)}</b><small>${kac(x.barkod || "")}${Number(x.kritik_stok) > 0 ? " · kritik " + sayi(x.kritik_stok) : ""}</small></div><span class="rozet2 ${x.stok <= 0 ? "kirmizi" : kritikMi(x) ? "sari" : "yesil"}">${sayi(x.stok)}</span></div>`).join("") || '<div class="bos" style="padding:30px 0">Ürün yok</div>';
   $("sk-liste").querySelectorAll("[data-s]").forEach(b => b.onclick = () => stokDuzelt(Number(b.dataset.s)));
 }
-function stokDuzelt(id) {
-  const u = S.urunler.find(x => x.id === id); if (!u) return;
+async function stokDuzelt(id) {
+  if (!S.urunler.some(x => x.id === id)) return;
+  if (!await yetkiIste("stok", "Stok miktarını düzeltmek")) return;
+  let u = S.urunler.find(x => x.id === id); if (!u) return;
   sayfaAc(`<h2>Stok düzelt</h2><div class="icerik"><div class="satir"><div class="bilgi"><b>${kac(u.ad)}</b><small>${kac(u.barkod || "")} · şu an ${sayi(u.stok)}</small></div></div>
-    <div style="margin:10px 0 6px;font-weight:600">Yeni stok miktarı</div><input id="sd-miktar" type="number" inputmode="decimal" value="${u.stok}"><div class="hata" id="sd-hata"></div></div>
+    <div style="margin:10px 0 6px;font-weight:600">Yeni stok miktarı</div><input id="sd-miktar" type="number" inputmode="decimal" value="${kac(u.stok)}"><div class="hata" id="sd-hata"></div></div>
     <div class="alt"><button class="btn" id="sd-iptal">Vazgeç</button><button class="btn ana" id="sd-kaydet">Kaydet</button></div>`, () => {
     $("sd-iptal").onclick = kapat;
     $("sd-kaydet").onclick = () => {
       const yeni = Number($("sd-miktar").value); if ($("sd-miktar").value === "" || !isFinite(yeni)) return ($("sd-hata").textContent = "Geçerli bir miktar girin");
+      u = S.urunler.find(x => x.id === id) || u; // form açıkken eşitleme ürünü yeni nesneyle değiştirmiş olabilir
       const fark = Math.round((yeni - u.stok) * 1000) / 1000;
-      if (fark) { kuyrugaEkle("stok_hareketleri", { id: yeniId("stok_hareketleri"), urun_id: u.id, tur: "sayim", miktar: fark, aciklama: "Telefondan stok düzeltme", kullanici_id: S.kullanici.id, tarih: new Date().toISOString() }); u.stok = Math.round((u.stok + fark) * 1000) / 1000; }
+      // Sayılan miktar (yeni_miktar) da gönderilir: bilgisayar farkı kendi güncel stoğuna göre hesaplar (telefondaki stok, öbür
+      // kasaların henüz gelmemiş satışları yüzünden eski olabilir). Eski sürüm bilgisayar "miktar" farkını eskisi gibi uygular.
+      // Fark sıfır görünse de kayıt gider: telefondaki stok eskiyse bilgisayardaki stok sayılan miktara getirilir.
+      kuyrugaEkle("stok_hareketleri", { id: yeniId("stok_hareketleri"), urun_id: u.id, tur: "sayim", miktar: fark, yeni_miktar: yeni, gorulen_stok: u.stok, aciklama: "Telefondan stok düzeltme", kullanici_id: S.kullanici.id, tarih: new Date().toISOString() });
+      u.stok = Math.round(yeni * 1000) / 1000;
       kaydet(); kapat(); ekranCiz(); durumYaz(); bildir(u.ad + " stoku " + sayi(yeni) + " oldu"); esitle(true);
     };
   });
@@ -786,7 +1109,7 @@ function kasaCiz() {
       <span class="ust"><span class="harf" style="--h:${renk(u)}">${kac(String(u.ad || "?").trim().charAt(0).toLocaleUpperCase("tr"))}</span>${n ? `<span class="adetrozet">${sayi(n)}</span>` : `<span class="stok ${u.stok <= 0 ? "az" : ""}">${u.stok <= 0 ? "Stok yok" : "Stok " + sayi(u.stok)}</span>`}</span>
       <span class="ad">${kac(u.ad)}</span><span class="fiyat">${para(u.satis_fiyati)}</span></button>`; }).join("")
     : `<div class="bos">${S.urunler.length ? "Ürün bulunamadı" : (esitleniyor ? "Ürünler yükleniyor..." : "Henüz ürün yok. Bilgisayardaki programda Ayarlar → Telefon uygulaması bağlantısını açın.")}</div>`;
-  const adet = sepet.reduce((t, s) => t + s.adet, 0), top = sepet.reduce((t, s) => t + s.adet * s.fiyat, 0);
+  const adet = sepet.reduce((t, s) => t + s.adet, 0), top = sepet.reduce((t, s) => t + satirTutar(s), 0);
   $("sepet-ac").disabled = !adet;
   $("sepet-adet").textContent = adet ? `Sepet · ${sayi(adet)} ürün` : "Sepet boş";
   $("sepet-toplam").textContent = adet ? para(top) : "";
@@ -820,7 +1143,9 @@ function sayiSor(baslik, alt, deger, birim, tamam) {
   const g = k.querySelector("input"), kapa = () => k.remove();
   const onayla = () => {
     let t = g.value.trim().replace(/[^\d.,]/g, "");
-    t = t.includes(",") || /\.\d{3}$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t;
+    // Binlik ayraç: tam kısım 0 değilse ve 3 haneli gruplar varsa; adet/kg alanında yalnızca kutudaki hazır değer değiştirilmediyse ("0.750" kg = 0,75)
+    const binlik = /^[1-9]\d{0,2}(\.\d{3})+$/.test(t) && (birim === "TL" || t === String(deger ?? "").trim().replace(/[^\d.,]/g, ""));
+    t = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : binlik ? t.replace(/\./g, "") : t;
     const v = Number(t);
     if (!t || !isFinite(v) || v < 0) return bildir("Geçerli bir sayı yazın");
     kapa(); tamam(v);
@@ -831,7 +1156,7 @@ function sayiSor(baslik, alt, deger, birim, tamam) {
 }
 function sepetSayfasi() {
   if (!sepet.length) return kapat();
-  const top = sepet.reduce((t, s) => t + s.adet * s.fiyat, 0);
+  const top = Math.round(sepet.reduce((t, s) => t + satirTutar(s), 0) * 100) / 100;
   const liste = s => Number((S.urunler.find(u => u.id === s.id) || {}).satis_fiyati ?? s.fiyat);
   // Sepet: ürünler kart olarak listelenir, toplam ve ödeme düğmeleri altta sabit kalır
   const adetToplam = sepet.reduce((t, s) => t + s.adet, 0);
@@ -840,7 +1165,7 @@ function sepetSayfasi() {
       <div class="sp-ust"><b>${kac(s.ad)}</b><button class="sp-sil" data-sil="${s.id}" aria-label="Ürünü sepetten sil">✕</button></div>
       <div class="sp-alt"><div class="sp-fiyat"><button class="sp-gir" data-f="fiyat" data-id="${s.id}" aria-label="Fiyatı değiştir">${para(s.fiyat)}</button>${liste(s) !== s.fiyat ? `<s>${para(liste(s))}</s>` : ""}</div>
         <div class="adet"><button data-e="-" data-id="${s.id}">−</button><button class="sp-gir" data-f="adet" data-id="${s.id}" aria-label="Adedi değiştir">${sayi(s.adet)}</button><button data-e="+" data-id="${s.id}">+</button></div></div>
-      <div class="sp-tutar">${para(s.fiyat * s.adet)}</div></div>`).join("")}
+      <div class="sp-tutar">${para(satirTutar(s))}</div></div>`).join("")}
     </div>
     <div class="alt sp-odeme"><div class="sp-toplam"><span>Toplam</span><b>${para(top)}</b></div>
       <button class="btn yesil buyuk" id="od-nakit">Nakit</button><button class="btn ana buyuk" id="od-kart">Kart</button>
@@ -860,8 +1185,17 @@ function sepetSayfasi() {
     $("sayfa").querySelectorAll(".sp-gir").forEach(g => g.onclick = () => {
       const s = sepet.find(x => x.id === Number(g.dataset.id)); if (!s) return;
       const fiyat = g.dataset.f === "fiyat";
-      sayiSor(fiyat ? "Bu satış için fiyat" : "Adet", s.ad, fiyat ? para(s.fiyat).replace(" TL", "") : sayi(s.adet), fiyat ? "TL" : "", v => {
-        if (fiyat) s.fiyat = Math.round(v * 100) / 100;
+      sayiSor(fiyat ? "Bu satış için fiyat" : "Adet", s.ad, fiyat ? para(s.fiyat).replace(" TL", "") : sayi(s.adet), fiyat ? "TL" : "", async v => {
+        if (fiyat) {
+          const yeni = Math.round(v * 100) / 100, l = liste(s), sinir = fiyatSiniri();
+          // Satış personeli fiyatı kayıtlı fiyatın en fazla sınır yüzdesi kadar altına indirebilir; fazlası ve 0 TL yönetici onayı ister
+          if (kisitliMi("fiyat") && yeni < s.fiyat - 0.005 && fiyatOnayGerekir(yeni, l, sinir)) {
+            const o = await tekSeferlikOnay("Fiyat düşürme", yeni <= 0 ? "0 TL'ye satış yönetici onayı ister." : `Satış personeli fiyatı kayıtlı fiyatın (${para(l)}) en fazla %${sayi(sinir)} altına indirebilir.`);
+            if (!o) { bildir("Fiyat değiştirilmedi"); return sepetSayfasi(); }
+            s.onaylayan = o.yonetici;
+          }
+          s.fiyat = yeni;
+        }
         else { s.adet = Math.round(v * 1000) / 1000; if (s.adet <= 0) sepet = sepet.filter(x => x !== s); }
         ekranCiz(); sepetSayfasi();
       });
@@ -895,7 +1229,7 @@ function musteriSec(sonra) {
   });
 }
 // Parçalı ödeme: toplam nakit, kart ve açık hesaba bölünür (ör. 500 = 200 nakit + 100 kart + 200 açık hesap)
-function sayiOku(t) { t = String(t || "").trim().replace(/[^\d.,]/g, ""); t = t.includes(",") || /\.\d{3}$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t; const v = Number(t); return t && isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : 0; }
+function sayiOku(t) { t = String(t || "").trim().replace(/[^\d.,]/g, ""); t = t.includes(",") || /^[1-9]\d{0,2}(\.\d{3})+$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t; const v = Number(t); return t && isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : 0; }
 function parcaliOdeme(top) {
   const Y = ["nakit", "kart", "acik_hesap"];
   sayfaAc(`<h2>Parçalı ödeme · ${para(top)}</h2><div class="icerik">
@@ -926,10 +1260,12 @@ function yeniId(tablo) {
   S.sayac[tablo] = Math.max((S.sayac[tablo] || 0) + 1, zaman);
   return 10000000000000 + S.cihaz * 10000000000 + S.sayac[tablo];
 }
+// Satır tutarı kuruşa yuvarlanır (masaüstündeki satirTutari ile aynı); toplam yuvarlanmış satırlardan hesaplanır
+function satirTutar(s) { return Math.round(s.fiyat * s.adet * 100) / 100; }
 function satisKaydet(yontem, musteriId, parcalar) {
   if (!sepet.length) return;
-  const simdi = Date.now(), tarih = new Date(simdi).toISOString(), top = sepet.reduce((t, s) => t + s.adet * s.fiyat, 0);
-  const gun = tarih.slice(0, 10).replace(/-/g, "");
+  const simdi = Date.now(), tarih = new Date(simdi).toISOString(), top = Math.round(sepet.reduce((t, s) => t + satirTutar(s), 0) * 100) / 100;
+  const gun = yerelGun(tarih).replace(/-/g, ""); // fiş günü yerel tarihten (gece 00:00-03:00 fişleri önceki günü taşımasın)
   // Fiş numarası bugün bu telefonda verilmiş en büyük numaradan devam eder, asla tekrarlanmaz
   const fisOn = `M${gun}-${String(S.cihaz).padStart(3, "0")}-`;
   const enBuyuk = Math.max(0, ...S.satislarim.filter(x => String(x.fis_no || "").startsWith(fisOn)).map(x => Number(String(x.fis_no).slice(fisOn.length)) || 0));
@@ -938,7 +1274,9 @@ function satisKaydet(yontem, musteriId, parcalar) {
   const ekle = (tablo, veri) => { S.kuyruk.push({ tablo, kid: veri.id, veri, g: Date.now() }); return veri; };
   const satis = ekle("satislar", { id: yeniId("satislar"), fis_no: fisNo, kasa_no: "M" + S.cihaz, kullanici_id: S.kullanici.id, musteri_id: musteriId, ara_toplam: top, indirim: 0, toplam: top, durum: "tamamlandi", tarih });
   sepet.forEach(s => {
-    ekle("satis_kalemleri", { id: yeniId("satis_kalemleri"), satis_id: satis.id, urun_id: s.id, miktar: s.adet, birim_fiyat: s.fiyat, tutar: s.fiyat * s.adet });
+    // İz: liste fiyatı, fiyatı değiştiren ve (varsa) onaylayan yönetici kalemde saklanır
+    const lf = Number((S.urunler.find(u => u.id === s.id) || {}).satis_fiyati ?? s.fiyat), degisti = Math.abs(lf - s.fiyat) > 0.005;
+    ekle("satis_kalemleri", { id: yeniId("satis_kalemleri"), satis_id: satis.id, urun_id: s.id, miktar: s.adet, birim_fiyat: s.fiyat, tutar: satirTutar(s), liste_fiyati: lf, ...(degisti ? { fiyat_degistiren_id: S.kullanici.id } : {}), ...(degisti && s.onaylayan ? { fiyat_onaylayan: s.onaylayan } : {}) });
     ekle("stok_hareketleri", { id: yeniId("stok_hareketleri"), urun_id: s.id, tur: "satis", miktar: -s.adet, aciklama: fisNo, kullanici_id: S.kullanici.id, tarih });
     const u = S.urunler.find(x => x.id === s.id); if (u) u.stok = Math.round((u.stok - s.adet) * 1000) / 1000;
   });
@@ -970,7 +1308,7 @@ function fisGoster(fisNo, tarih, kalemler, top, yontem) {
   sayfaAc(`<h2>Satış tamamlandı ✓</h2><div class="icerik"><div class="fis" id="fis-yazdir">${kac(metin)}</div></div>
     <div class="alt"><button class="btn" id="fs-paylas">Paylaş</button><button class="btn" id="fs-yazdir">Yazdır</button><button class="btn yesil" id="fs-tamam">Yeni satış</button></div>`, () => {
     $("fs-tamam").onclick = () => { kapat(); sekmeyeGec("kasa"); };
-    $("fs-yazdir").onclick = () => window.print();
+    $("fs-yazdir").onclick = () => sayfayiYazdir();
     $("fs-paylas").onclick = async () => { try { if (navigator.share) await navigator.share({ text: metin }); else { await navigator.clipboard.writeText(metin); bildir("Fiş metni kopyalandı"); } } catch (e) { /* vazgeçildi */ } };
   });
 }
@@ -984,7 +1322,7 @@ function satisDetay(fisNo, tekrar) {
     const l = S.dukKalem[sid];
     if (!l || !l.length) {
       // İçerik yoksa imleç kalemler gelmeden ilerlemiş olabilir: bir kez baştan çekilir ve yeniden denenir
-      if (tekrar || !S.anahtar) return bildir(navigator.onLine ? "Bu satışın içeriği bulunamadı" : "Satış içeriği için internet bağlantısı gerekli", 3000);
+      if (tekrar || !oturumVar()) return bildir(navigator.onLine ? "Bu satışın içeriği bulunamadı" : "Satış içeriği için internet bağlantısı gerekli", 3000);
       bildir("Fiş içeriği alınıyor...", 4000);
       S.dukSira = 0;
       return cekDukkan().then(() => { kaydet(); satisDetay(fisNo, true); }).catch(() => bildir("Satış içeriği için internet bağlantısı gerekli", 3000));
@@ -994,7 +1332,7 @@ function satisDetay(fisNo, tekrar) {
   const yontem = ben && ben.yontem ? odemeYazisi(ben.parcalar, ben.yontem) : odemeYazisi(dukParcalar(sid), S.dukOdeme[sid] || ""), metin = fisMetni(fisNo, kayit.tarih, kalemler, kayit.toplam, yontem);
   sayfaAc(`<h2>Satış içeriği <button class="btn" id="sd-kapat" style="height:36px">Kapat</button></h2><div class="icerik"><div class="fis" id="fis-yazdir">${kac(metin)}</div></div>
     <div class="alt"><button class="btn" id="sd-paylas">Paylaş</button><button class="btn" id="sd-yazdir">Yazdır</button></div>`, () => {
-    $("sd-kapat").onclick = kapat; $("sd-yazdir").onclick = () => window.print();
+    $("sd-kapat").onclick = kapat; $("sd-yazdir").onclick = () => sayfayiYazdir();
     $("sd-paylas").onclick = async () => { try { if (navigator.share) await navigator.share({ text: metin }); else { await navigator.clipboard.writeText(metin); bildir("Fiş metni kopyalandı"); } } catch (e) { /* vazgeçildi */ } };
   });
 }
@@ -1011,7 +1349,7 @@ function fislerSayfasi() {
   const l = [...hepsi.values()].filter(x => (fisFiltre === "hepsi" || benim.has(x.fis_no)) && (!q || x.fis_no.toLocaleLowerCase("tr").includes(q) || urunAdlari(x).some(a => a.toLocaleLowerCase("tr").includes(q))))
     .sort((a, b) => new Date(b.tarih) - new Date(a.tarih));
   const gunler = new Map(); l.forEach(x => { const g = yerelGun(x.tarih); if (!gunler.has(g)) gunler.set(g, []); gunler.get(g).push(x); });
-  const satir = x => `<div class="liste-satir" data-fis="${kac(x.fis_no)}"><div class="bilgi"><b>${kac(x.fis_no)}${x.durum === "iptal" ? " · iptal" : x.iade ? " · iade" : ""}</b><small>${new Date(x.tarih).toLocaleTimeString("tr-TR", { timeStyle: "short" })} · ${kac(x.kasa)} · ${YONTEM[x.yontem] || x.yontem || ""}${x.musteri_id ? " · 👤 " + kac((S.musteriler.find(m => m.id === x.musteri_id) || {}).ad_soyad || "Müşteri") : ""}${bekleyen.has(x.id) ? " · gönderilmedi" : ""}</small></div><b>${para(x.toplam)}</b></div>`;
+  const satir = x => `<div class="liste-satir" data-fis="${kac(x.fis_no)}"><div class="bilgi"><b>${kac(x.fis_no)}${x.durum === "iptal" ? " · iptal" : x.iade ? " · iade" : ""}</b><small>${new Date(x.tarih).toLocaleTimeString("tr-TR", { timeStyle: "short" })} · ${kac(x.kasa)} · ${kac(YONTEM[x.yontem] || x.yontem || "")}${x.musteri_id ? " · 👤 " + kac((S.musteriler.find(m => m.id === x.musteri_id) || {}).ad_soyad || "Müşteri") : ""}${bekleyen.has(x.id) ? " · gönderilmedi" : ""}</small></div><b>${para(x.toplam)}</b></div>`;
   sayfaAc(`<h2>Fişler <button class="btn" id="fl-kapat" style="height:36px">Kapat</button></h2>
     <div class="arama-satir" style="margin:0 0 8px"><input id="fl-ara" placeholder="Fiş no veya ürün ara" autocomplete="off" value="${kac(fisAra)}"></div>
     <div class="iki" style="margin-bottom:8px"><button class="btn ${fisFiltre === "hepsi" ? "ana" : ""}" data-ff="hepsi">Tüm kasalar</button><button class="btn ${fisFiltre === "ben" ? "ana" : ""}" data-ff="ben">Bu telefon</button></div>
@@ -1135,9 +1473,45 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) esit
 setInterval(() => esitle(true), 15000);
 
 // ---------- Sürüm denetimi: yeni sürüm yayınlanınca "güncellensin mi?" diye sorar (adres hep aynı kalır) ----------
-const SURUM = "20261115123748";
+const SURUM = "20261214183118";
 let guncellemeSoruldu = false;
+// Android uygulaması (APK, sürüm kodu 3 ve sonrası) sayfaya küçük bir köprü verir: sürüm bilgisi, yedek kaydetme, yazdırma.
+// WebView'de blob indirme ve window.print() çalışmadığı için bu işler köprüyle yapılır. Web (iPhone/tarayıcı) sürümünde köprü yoktur.
+const ANDROID = (() => { try { return window.SoftnestAndroid && typeof window.SoftnestAndroid.surumKodu === "function" ? window.SoftnestAndroid : null; } catch (e) { return null; } })();
+const ANDROID_SURUM_ADRESI = "https://raw.githubusercontent.com/yucehantuna57-creator/perakende-guncelleme/main/mobil/surum.json";
+const PLAY_ADRESI = "https://play.google.com/store/apps/details?id=com.softnest.satis";
+function androidSurumAdi() { try { return String(ANDROID.surumAdi() || ""); } catch (e) { return ""; } }
+function dosyaKaydet(ad, metin, tur) {
+  if (ANDROID && typeof ANDROID.dosyaKaydet === "function") {
+    let yer = ""; try { yer = ANDROID.dosyaKaydet(ad, metin, tur || "application/octet-stream"); } catch (e) { yer = ""; }
+    return yer ? bildir("Yedek kaydedildi: " + yer, 5000) : bildir("Yedek kaydedilemedi. Telefonda yer olduğundan emin olun.", 4000);
+  }
+  if (/^file:/.test(location.protocol)) return bildir("Bu uygulama sürümünde dosya kaydedilemiyor. Lütfen uygulamayı güncelleyin.", 4000);
+  try { const b = new Blob([metin], { type: tur || "application/octet-stream" }), x = document.createElement("a"); x.href = URL.createObjectURL(b); x.download = ad; x.click(); setTimeout(() => URL.revokeObjectURL(x.href), 5000); } catch (e) { bildir("Yedek alınamadı"); }
+}
+function sayfayiYazdir() {
+  if (ANDROID && typeof ANDROID.yazdir === "function") { try { ANDROID.yazdir("SOFTNEST fiş"); return; } catch (e) { /* aşağıdaki uyarı */ } }
+  if (/^file:/.test(location.protocol)) return bildir("Bu uygulama sürümünde yazdırma yok. Paylaş ile fişi gönderebilirsiniz.", 4000);
+  window.print();
+}
+// Android: GitHub'daki surum.json'da "android.surumKodu" telefondakinden büyükse Play'den güncelleme önerilir
+async function androidSurumDenetle(zorla) {
+  if (guncellemeSoruldu && !zorla) return;
+  try {
+    const y = await fetch(ANDROID_SURUM_ADRESI + "?t=" + Date.now(), { cache: "no-store" }); if (!y.ok) return;
+    const s = await y.json(), a = s && s.android;
+    let benim = 0; try { benim = Number(ANDROID.surumKodu()) || 0; } catch (e) { return; }
+    if (!a || !(Number(a.surumKodu) > benim)) return;
+    guncellemeSoruldu = true;
+    $("gn-metin").textContent = "Telefon uygulamasının yeni sürümü var" + (a.surumAdi ? " (" + a.surumAdi + ")" : "") + ". Google Play'den güncelleyin.";
+    $("guncelleme").hidden = false;
+    const adres = /^https:\/\/play\.google\.com\//.test(String(a.adres || "")) ? a.adres : PLAY_ADRESI;
+    $("gn-evet").onclick = () => { try { ANDROID.disAc(adres); } catch (e) { bildir("Google Play açılamadı. Play Store'da SOFTNEST'i arayıp güncelleyin.", 4000); } };
+    $("gn-sonra").onclick = () => { $("guncelleme").hidden = true; setTimeout(() => { guncellemeSoruldu = false; }, 6 * 60 * 60 * 1000); };
+  } catch (e) { /* çevrimdışı: sonra denenir */ }
+}
 async function surumDenetle(zorla) {
+  if (ANDROID) return androidSurumDenetle(zorla);
   if (SURUM === "__SURUM__" || !/^https?:/.test(location.protocol) || (guncellemeSoruldu && !zorla)) return;
   try {
     const y = await fetch("surum.json?t=" + Date.now(), { cache: "no-store" }); if (!y.ok) return;
@@ -1149,7 +1523,12 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) suru
 setInterval(surumDenetle, 10 * 60 * 1000); setTimeout(surumDenetle, 3000);
 
 temaUygula();
-if (S.kullanici && S.anahtar) uygulamayiAc(); else { $("giris").hidden = false; }
+if (S.kullanici && oturumVar()) {
+  uygulamayiAc();
+  // Eski sürümle giriş yapılmış telefon çalışmaya devam eder; güvenli girişe geçmek için bir kez yeniden giriş istenir
+  // (yalnızca bulutta yeni giriş varsa; bulut_cikis boş belirteçle zararsızdır, yoksa 404 döner)
+  if (!S.oturum) setTimeout(() => rpc("bulut_cikis", { p_oturum: "" }).then(() => { S.yeniGirisVar = true; kaydet(); bildir("Güvenlik güncellemesi: lütfen Ayarlar'dan çıkış yapıp kullanıcı adı ve şifrenizle yeniden giriş yapın.", 7000); if (sekme === "ayar") ayarYenidenCiz(); }).catch(() => {}), 2500);
+} else { $("giris").hidden = false; }
 </script>
 </body>
 </html>
