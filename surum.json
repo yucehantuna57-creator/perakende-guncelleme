@@ -1,10 +1,17 @@
 {
-  "surum": "1.0.167",
+  "surum": "1.0.168",
   "tarih": "2026-12-15",
   "notlar": [
-    "Ödeme ekranında İade: ürünler stoğa girer, tutar müşterinin hesabından düşer"
+    "Yeni kurulumda ilk açılış hatası düzeltildi"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.168",
+      "tarih": "2026-12-15",
+      "notlar": [
+        "Yeni kurulumda ilk açılış hatası düzeltildi"
+      ]
+    },
     {
       "surum": "1.0.167",
       "tarih": "2026-12-15",
@@ -1241,6 +1248,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "34268665cb2208415b8e7c651fbcafd0d1f656158aa9f6a70490c1a0eb1252b4",
-  "imza": "UiAxx2lzEXwsotX06wuw9Bwvv9N0GhIrZ1i4as36XtkGtBn87y9eSNYoYWz39eEms4LyJFtOtc3DwVHaLvjQBg=="
+  "sha256": "73d4f43a751bc21c98b2c5c721bedd5c4cf5c6ce29b8e6d870eefd175f912f94",
+  "imza": "kObZy6K0nEVEbnmbDkocQe33TjqKVyW9slYMxtiAss7jvRZrfKgN4pYNV0H7oj78pSu/44S3XIhBKRFKAxmbAg=="
 }
