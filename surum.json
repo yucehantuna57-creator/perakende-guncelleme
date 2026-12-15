@@ -1,11 +1,17 @@
 {
-  "surum": "1.0.166",
+  "surum": "1.0.167",
   "tarih": "2026-12-15",
   "notlar": [
-    "Kasada İade al düğmesi (fiş no / müşteri ile)",
-    "Ödeme penceresi yenilendi"
+    "Ödeme ekranında İade: ürünler stoğa girer, tutar müşterinin hesabından düşer"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.167",
+      "tarih": "2026-12-15",
+      "notlar": [
+        "Ödeme ekranında İade: ürünler stoğa girer, tutar müşterinin hesabından düşer"
+      ]
+    },
     {
       "surum": "1.0.166",
       "tarih": "2026-12-15",
@@ -1235,6 +1241,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "d9c3cf87be824e804d4953b4951b07de7ae1b2664cb513ba60ad11aeb5cc15e6",
-  "imza": "txs3Wnbt0V5Cy3Be+zZ9mjg+X3GpFy8NlCjQ1tnt0ONmlp7d2//4UqjCIJjNCu7IKdKGee/aeWfCt3dqhfxOAg=="
+  "sha256": "34268665cb2208415b8e7c651fbcafd0d1f656158aa9f6a70490c1a0eb1252b4",
+  "imza": "UiAxx2lzEXwsotX06wuw9Bwvv9N0GhIrZ1i4as36XtkGtBn87y9eSNYoYWz39eEms4LyJFtOtc3DwVHaLvjQBg=="
 }
