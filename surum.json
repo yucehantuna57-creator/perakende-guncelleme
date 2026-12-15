@@ -1,11 +1,19 @@
 {
-  "surum": "1.0.165",
+  "surum": "1.0.166",
   "tarih": "2026-12-15",
   "notlar": [
-    "Müşteri hesabından ürün iadesi (Ürün iadesi düğmesi)",
-    "Ekran düzeltmeleri"
+    "Kasada İade al düğmesi (fiş no / müşteri ile)",
+    "Ödeme penceresi yenilendi"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.166",
+      "tarih": "2026-12-15",
+      "notlar": [
+        "Kasada İade al düğmesi (fiş no / müşteri ile)",
+        "Ödeme penceresi yenilendi"
+      ]
+    },
     {
       "surum": "1.0.165",
       "tarih": "2026-12-15",
@@ -1227,6 +1235,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "d5f2d36cd9f6a6154dded934c8ffd7960dee0261985c17357ee57921d761ca07",
-  "imza": "rpC7Y6XKfepYVftVafXiiIB9dbzhHiXcCPg0aQnvXF4nnbQJLXEAOgQISgYGAv9149gpX/aixj+2h6jE0gP+Dg=="
+  "sha256": "d9c3cf87be824e804d4953b4951b07de7ae1b2664cb513ba60ad11aeb5cc15e6",
+  "imza": "txs3Wnbt0V5Cy3Be+zZ9mjg+X3GpFy8NlCjQ1tnt0ONmlp7d2//4UqjCIJjNCu7IKdKGee/aeWfCt3dqhfxOAg=="
 }
