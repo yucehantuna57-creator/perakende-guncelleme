@@ -1,10 +1,19 @@
 {
-  "surum": "1.0.164",
-  "tarih": "2026-12-14",
+  "surum": "1.0.165",
+  "tarih": "2026-12-15",
   "notlar": [
-    "Kasa ekrani: urun tuslari sadelesti, fiyat belirgin, stok yazisi sade"
+    "Müşteri hesabından ürün iadesi (Ürün iadesi düğmesi)",
+    "Ekran düzeltmeleri"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.165",
+      "tarih": "2026-12-15",
+      "notlar": [
+        "Müşteri hesabından ürün iadesi (Ürün iadesi düğmesi)",
+        "Ekran düzeltmeleri"
+      ]
+    },
     {
       "surum": "1.0.164",
       "tarih": "2026-12-14",
@@ -1218,6 +1227,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "eb3cbc6d0ec5f2c533ef4c99ecabfeaf1619b633d8ec0af6ce46cd3b35cf400f",
-  "imza": "aCxgf+2eK0MygH1O2KbLQ5G92NrtuIoPV2sI1fkW6WT6Kg9FWg48m78HHA8Tr0TsZN9+N5Itn1B4f3u/MATPDw=="
+  "sha256": "d5f2d36cd9f6a6154dded934c8ffd7960dee0261985c17357ee57921d761ca07",
+  "imza": "rpC7Y6XKfepYVftVafXiiIB9dbzhHiXcCPg0aQnvXF4nnbQJLXEAOgQISgYGAv9149gpX/aixj+2h6jE0gP+Dg=="
 }
