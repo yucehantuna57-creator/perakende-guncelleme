@@ -1,10 +1,17 @@
 {
-  "surum": "1.0.169",
+  "surum": "1.0.170",
   "tarih": "2026-12-16",
   "notlar": [
-    "Müşteri hesap hareketleri penceresi düzenlendi"
+    "Hesap hareketlerinde silinen kayıtlar ve iptalleri gizlendi"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.170",
+      "tarih": "2026-12-16",
+      "notlar": [
+        "Hesap hareketlerinde silinen kayıtlar ve iptalleri gizlendi"
+      ]
+    },
     {
       "surum": "1.0.169",
       "tarih": "2026-12-16",
@@ -1255,6 +1262,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "433096007631262fe36c0e69b21ae9cf6c4d729d682362f4c976a04c8200f52f",
-  "imza": "HOKfArXsBd4rwg0dJ/K6/7nd/+tz/NR3hCmFs4w5E3O+1s1tLK363ws8gScBCobqJ0dFHwfPJXDBkZXJ0d72CA=="
+  "sha256": "4a581253b9d8f96993f0f6fd1368d0c972d5ef8db834b3e4e00842a4bc845a93",
+  "imza": "haA5RdXKI+Y3n5eB/Ato0Q4h+J5STboUvIJvXF5uf172KhoEA9ToFDUaGDKOdEtxRqjnZE1B5Jol186vu0MCCg=="
 }
