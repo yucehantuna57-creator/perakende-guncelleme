@@ -1,10 +1,17 @@
 {
-  "surum": "1.0.168",
-  "tarih": "2026-12-15",
+  "surum": "1.0.169",
+  "tarih": "2026-12-16",
   "notlar": [
-    "Yeni kurulumda ilk açılış hatası düzeltildi"
+    "Müşteri hesap hareketleri penceresi düzenlendi"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.169",
+      "tarih": "2026-12-16",
+      "notlar": [
+        "Müşteri hesap hareketleri penceresi düzenlendi"
+      ]
+    },
     {
       "surum": "1.0.168",
       "tarih": "2026-12-15",
@@ -1248,6 +1255,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "73d4f43a751bc21c98b2c5c721bedd5c4cf5c6ce29b8e6d870eefd175f912f94",
-  "imza": "kObZy6K0nEVEbnmbDkocQe33TjqKVyW9slYMxtiAss7jvRZrfKgN4pYNV0H7oj78pSu/44S3XIhBKRFKAxmbAg=="
+  "sha256": "433096007631262fe36c0e69b21ae9cf6c4d729d682362f4c976a04c8200f52f",
+  "imza": "HOKfArXsBd4rwg0dJ/K6/7nd/+tz/NR3hCmFs4w5E3O+1s1tLK363ws8gScBCobqJ0dFHwfPJXDBkZXJ0d72CA=="
 }
