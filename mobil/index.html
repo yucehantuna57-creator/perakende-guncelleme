@@ -352,7 +352,7 @@ function oturumYaniti(r) {
 async function bulutAl(sonra, tablolar) {
   const r = S.oturum
     ? await rpc("bulut_al_v2", { p_oturum: S.oturum, p_sonra: String(sonra || 0), p_cihaz: "tel-" + S.cihaz, p_tablolar: tablolar })
-    : await rpc("bulut_al", { p_anahtar: S.anahtar, p_sonra: sonra, p_cihaz: "tel-" + S.cihaz, p_tablolar: tablolar });
+    : { ok: false, oturum: false, hata: "Güvenlik güncellemesi: telefonda yeniden giriş yapmanız gerekiyor. Kullanıcı adı ve şifrenizle girin." }; // eski lisans anahtarlı giriş bulutta kapatıldı (14.12.2026)
   return oturumYaniti(r);
 }
 const TELEFON_TABLOLARI = ["urunler", "kategoriler", "musteriler", "cari_hareketler", "ayarlar"];
@@ -440,7 +440,7 @@ async function it() {
     const kayitlar = parca.map(k => ({ tablo: k.tablo, kid: k.kid, veri: k.veri, silindi: false, g: k.g, ...(S.oturum && k.onay ? { onay: k.onay } : {}) }));
     const r = oturumYaniti(S.oturum
       ? await rpc("bulut_gonder_v2", { p_oturum: S.oturum, p_cihaz: "tel-" + S.cihaz, p_kayitlar: kayitlar })
-      : await rpc("bulut_gonder", { p_anahtar: S.anahtar, p_cihaz: "tel-" + S.cihaz, p_kayitlar: kayitlar }));
+      : { ok: false, oturum: false, hata: "Güvenlik güncellemesi: telefonda yeniden giriş yapmanız gerekiyor. Kullanıcı adı ve şifrenizle girin." });
     if (!r.ok) throw new Error(r.hata || "Gönderilemedi");
     S.kuyruk.splice(0, parca.length);
     // Bulutun reddettiği kayıtlar: yönetici onayı gerekenler saklanır (yönetici onayı alınınca yeniden gönderilir), diğerleri bildirilir
@@ -1473,7 +1473,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) esit
 setInterval(() => esitle(true), 15000);
 
 // ---------- Sürüm denetimi: yeni sürüm yayınlanınca "güncellensin mi?" diye sorar (adres hep aynı kalır) ----------
-const SURUM = "20261214183118";
+const SURUM = "20261218191357";
 let guncellemeSoruldu = false;
 // Android uygulaması (APK, sürüm kodu 3 ve sonrası) sayfaya küçük bir köprü verir: sürüm bilgisi, yedek kaydetme, yazdırma.
 // WebView'de blob indirme ve window.print() çalışmadığı için bu işler köprüyle yapılır. Web (iPhone/tarayıcı) sürümünde köprü yoktur.
