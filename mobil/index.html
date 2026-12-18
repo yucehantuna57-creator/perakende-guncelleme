@@ -334,7 +334,7 @@ function sha256(metin) {
 // ---------- Bulut ----------
 async function rpc(ad, govde) {
   const y = await fetch(SUPA + ad, { method: "POST", headers: { apikey: ANAHTAR, "Content-Type": "application/json" }, body: JSON.stringify(govde) });
-  if (!y.ok) { const h = new Error("Sunucu yanıt vermedi (" + y.status + ")"); h.durum = y.status; throw h; }
+  if (!y.ok) { let d = ""; try { const j = await y.json(); d = j.message || j.hata || ""; } catch (e) {} const h = new Error("Sunucu yanıt vermedi (" + y.status + ", " + ad + (d ? ": " + String(d).slice(0, 140) : "") + ")"); h.durum = y.status; throw h; }
   return y.json();
 }
 // Oturum: yeni girişte telefona lisans anahtarı verilmez; bulut kullanıcıya bağlı bir oturum belirteci verir (S.oturum).
@@ -1473,7 +1473,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) esit
 setInterval(() => esitle(true), 15000);
 
 // ---------- Sürüm denetimi: yeni sürüm yayınlanınca "güncellensin mi?" diye sorar (adres hep aynı kalır) ----------
-const SURUM = "20261218191357";
+const SURUM = "20261218193243";
 let guncellemeSoruldu = false;
 // Android uygulaması (APK, sürüm kodu 3 ve sonrası) sayfaya küçük bir köprü verir: sürüm bilgisi, yedek kaydetme, yazdırma.
 // WebView'de blob indirme ve window.print() çalışmadığı için bu işler köprüyle yapılır. Web (iPhone/tarayıcı) sürümünde köprü yoktur.
