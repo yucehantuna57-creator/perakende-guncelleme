@@ -1,16 +1,21 @@
 {
-  "surum": "1.0.172",
+  "surum": "1.0.173",
   "tarih": "2026-12-24",
   "notlar": [
-    "Müşterilere Hatırlat düğmesi: hazır WhatsApp mesajı ve ödeme sözü takibi",
-    "Stok bölümüne toptancıya göre sipariş listesi eklendi",
-    "Faturalar bölümünde teklif hazırlama: A4 yazdırma ve tek düğmeyle satışa çevirme",
-    "Ürün, müşteri ve çek/senet listeleri A4 olarak yazdırılabiliyor",
-    "Finans Yönetimi'ne giderler ve aylık kâr eklendi",
-    "Ürünlere toplu zam ve son zammı geri alma eklendi",
-    "Satış faturası hazırlama ve önizleme eklendi; e-Arşiv bağlantısı kapalıdır, satışlar aktarılmaz"
+    "Teslimat takibi: Mal sonra gidecekse ödeme ekranında işaretleyin, Fişler > Teslimat'tan parça parça teslim edin",
+    "Koli / paket: Koli barkodu ve koli fiyatı ürün formunda",
+    "Alış fiyatları: Faturalar > Alış fiyatları'nda kimden kaça aldığınız, zam ve daha ucuz firma"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.173",
+      "tarih": "2026-12-24",
+      "notlar": [
+        "Teslimat takibi: Mal sonra gidecekse ödeme ekranında işaretleyin, Fişler > Teslimat'tan parça parça teslim edin",
+        "Koli / paket: Koli barkodu ve koli fiyatı ürün formunda",
+        "Alış fiyatları: Faturalar > Alış fiyatları'nda kimden kaça aldığınız, zam ve daha ucuz firma"
+      ]
+    },
     {
       "surum": "1.0.172",
       "tarih": "2026-12-24",
@@ -1290,6 +1295,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "92a7d16c188eb8577c6f915fed5f254361b3eb41b3cd3eac5feb9ad9a8f7941c",
-  "imza": "EgijIkRR6fhjR5ewSPiEhd5ai1BFnaFpUqtUs87V3FOU89/ybIIfQpxlxJHc3+ymK7OVwucgBHGQCoI88E8DAQ=="
+  "sha256": "962db5cf3b68aad4302c4eee9a8bd0db56b8d4564fa65310b7eff3c8a699e80d",
+  "imza": "F3E7g8eLYpoQylGhYB8HbpU76wuf9+qNR98sKRJ/e2OO8bWT7r9fKbI8uYkS1MMHhWXiDFi5FHOwXWiiN7UkAQ=="
 }
