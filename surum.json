@@ -1,12 +1,29 @@
 {
-  "surum": "1.0.171",
+  "surum": "1.0.172",
   "tarih": "2026-12-24",
   "notlar": [
-    "Finans Yönetimi'ne çek / senet takibi eklendi: vadesi geçen, bugün ve yaklaşan çekler ayrı gruplarda görünür",
-    "Üst menü tek satıra indi, Yazıcılar düğmesi üst çubuğa taşındı",
-    "Sepetteki ve tablolardaki düğmeler büyüdü, onay kutuları ve arama kutuları düzeltildi"
+    "Müşterilere Hatırlat düğmesi: hazır WhatsApp mesajı ve ödeme sözü takibi",
+    "Stok bölümüne toptancıya göre sipariş listesi eklendi",
+    "Faturalar bölümünde teklif hazırlama: A4 yazdırma ve tek düğmeyle satışa çevirme",
+    "Ürün, müşteri ve çek/senet listeleri A4 olarak yazdırılabiliyor",
+    "Finans Yönetimi'ne giderler ve aylık kâr eklendi",
+    "Ürünlere toplu zam ve son zammı geri alma eklendi",
+    "Satış faturası hazırlama ve önizleme eklendi; e-Arşiv bağlantısı kapalıdır, satışlar aktarılmaz"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.172",
+      "tarih": "2026-12-24",
+      "notlar": [
+        "Müşterilere Hatırlat düğmesi: hazır WhatsApp mesajı ve ödeme sözü takibi",
+        "Stok bölümüne toptancıya göre sipariş listesi eklendi",
+        "Faturalar bölümünde teklif hazırlama: A4 yazdırma ve tek düğmeyle satışa çevirme",
+        "Ürün, müşteri ve çek/senet listeleri A4 olarak yazdırılabiliyor",
+        "Finans Yönetimi'ne giderler ve aylık kâr eklendi",
+        "Ürünlere toplu zam ve son zammı geri alma eklendi",
+        "Satış faturası hazırlama ve önizleme eklendi; e-Arşiv bağlantısı kapalıdır, satışlar aktarılmaz"
+      ]
+    },
     {
       "surum": "1.0.171",
       "tarih": "2026-12-24",
@@ -1273,6 +1290,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "59c3f9506eca885dd3cfd515d488de2feb358e747b0ff135380bd5131a4cd9ba",
-  "imza": "WmxgC/ZMfMCs6WUX5zO3a6Vw04lkXDqW79f/6rZY6C61uK78dkPLvA6fusgY614vvlvVv8LFVVlti8Pk77vnCQ=="
+  "sha256": "92a7d16c188eb8577c6f915fed5f254361b3eb41b3cd3eac5feb9ad9a8f7941c",
+  "imza": "EgijIkRR6fhjR5ewSPiEhd5ai1BFnaFpUqtUs87V3FOU89/ybIIfQpxlxJHc3+ymK7OVwucgBHGQCoI88E8DAQ=="
 }
