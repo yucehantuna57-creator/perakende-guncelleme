@@ -1,12 +1,19 @@
 {
-  "surum": "1.0.173",
-  "tarih": "2026-12-24",
+  "surum": "1.0.174",
+  "tarih": "2026-12-25",
   "notlar": [
-    "Teslimat takibi: Mal sonra gidecekse ödeme ekranında işaretleyin, Fişler > Teslimat'tan parça parça teslim edin",
-    "Koli / paket: Koli barkodu ve koli fiyatı ürün formunda",
-    "Alış fiyatları: Faturalar > Alış fiyatları'nda kimden kaça aldığınız, zam ve daha ucuz firma"
+    "Çek / senet: Firmayı bir kez seçin, hepsini alt alta yazıp tek seferde kaydedin",
+    "Aylık seri ekle: Adet, tutar ve ilk vadeyi yazın, satırlar kendiliğinden dolsun"
   ],
   "gecmis": [
+    {
+      "surum": "1.0.174",
+      "tarih": "2026-12-25",
+      "notlar": [
+        "Çek / senet: Firmayı bir kez seçin, hepsini alt alta yazıp tek seferde kaydedin",
+        "Aylık seri ekle: Adet, tutar ve ilk vadeyi yazın, satırlar kendiliğinden dolsun"
+      ]
+    },
     {
       "surum": "1.0.173",
       "tarih": "2026-12-24",
@@ -1295,6 +1302,6 @@
     }
   ],
   "dosya": "uygulama.zip",
-  "sha256": "962db5cf3b68aad4302c4eee9a8bd0db56b8d4564fa65310b7eff3c8a699e80d",
-  "imza": "F3E7g8eLYpoQylGhYB8HbpU76wuf9+qNR98sKRJ/e2OO8bWT7r9fKbI8uYkS1MMHhWXiDFi5FHOwXWiiN7UkAQ=="
+  "sha256": "cfe51369c13bbc4915cd99c892d04ebb92f8bf4a48f9a71ad3d4b443b4545e1a",
+  "imza": "NpcZpavSj4KvxMbDtfDLcnE/LGj+eiNyY0fShaUK1qR0GPt1Igp5smpXcalbD+NLS6Ql/gKVxswAM8rGIwlBDA=="
 }
