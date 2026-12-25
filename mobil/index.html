@@ -1198,7 +1198,18 @@ const CEK_KURAL = (() => {
     }
     return [];
   }
-  return { ilkDurum, gecisler, cariSatirlari };
+  // Çoklu giriş: vadeyi n ay ileri alır (ayda o gün yoksa ayın son günü), numaranın sonundaki sayıyı n artırır
+  function ayEkle(vade, n) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(String(vade))) return "";
+    const [y, a, g] = vade.split("-").map(Number), t = new Date(Date.UTC(y, a - 1 + n, 1));
+    const son = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+    return t.getUTCFullYear() + "-" + String(t.getUTCMonth() + 1).padStart(2, "0") + "-" + String(Math.min(g, son)).padStart(2, "0");
+  }
+  function noArtir(no, n) {
+    const m = /^(.*?)(\d+)$/.exec(String(no || "").trim());
+    return m ? m[1] + String(BigInt(m[2]) + BigInt(n)).padStart(m[2].length, "0") : "";
+  }
+  return { ayEkle, noArtir, ilkDurum, gecisler, cariSatirlari };
 })();
 const yonetici = () => !!S.kullanici && S.kullanici.rol === "yonetici";
 const CEK_DURUM = { portfoy: ["Portföyde", ""], bankada: ["Bankada tahsilde", "mavi"], odenecek: ["Ödenecek", ""], tahsil: ["Tahsil edildi", "yesil"], odendi: ["Ödendi", "yesil"], ciro: ["Ciro edildi", "mavi"], iade: ["İade edildi", ""], karsiliksiz: ["Karşılıksız", "kirmizi"] };
@@ -1324,8 +1335,69 @@ function cekCariSec(baslik, firmaOnce, sec) {
     $("cks-kapat").onclick = kapat; $("cks-ara").addEventListener("input", ciz); ciz();
   });
 }
-// Yeni kayıt (bas: { yon, musteri_id }) ya da düzenleme (bas: var olan kayıt)
+// Yeni kayıt (bas: { yon, musteri_id }): cari bir kez seçilir, çek ve senetler listeye eklenip birlikte kaydedilir
+const CEK_EN_COK = 60;
+function cekTopluFormu(bas) {
+  const verilen = bas.yon === "verilen", bugun = cekBugun(), l = [];
+  const alan = (id, ad, ic) => `<label class="ck-alan" for="${id}">${ad}${ic}</label>`;
+  sayfaAc(`<h2>${verilen ? "Çek / senet ver" : "Çek / senet al"} <button class="btn" id="ckt-kapat" style="height:44px">Vazgeç</button></h2><div class="icerik" data-kapanmaz><b style="display:block;margin-bottom:8px;overflow-wrap:anywhere">${kac(cekCari(bas.musteri_id))}</b>
+    <div id="ckt-liste"></div>
+    <div class="iki">${alan("ckt-tip", "Tür", '<select id="ckt-tip"><option value="cek">Çek</option><option value="senet">Senet</option></select>')}${alan("ckt-tutar", "Tutar (TL)", '<input id="ckt-tutar" type="number" inputmode="decimal" step="0.01">')}</div>
+    <div class="iki">${alan("ckt-vade", "Vade", '<input id="ckt-vade" type="date">')}${alan("ckt-adet", "Kaç adet (her ay bir)", `<input id="ckt-adet" type="number" inputmode="numeric" min="1" max="${CEK_EN_COK}" value="1">`)}</div>
+    <div class="iki">${alan("ckt-no", "No", '<input id="ckt-no" maxlength="40" autocomplete="off">')}${alan("ckt-banka", "Banka / şube", '<input id="ckt-banka" maxlength="80" autocomplete="off">')}</div>
+    ${verilen ? "" : alan("ckt-kes", "Keşideci / borçlu (cariden farklıysa)", '<input id="ckt-kes" maxlength="80" autocomplete="off">')}
+    <button class="btn" id="ckt-ekle" style="width:100%">+ Listeye ekle, sıradakini yaz</button>
+    <div class="hata" id="ckt-hata"></div>
+    <h3 class="is-ara" style="margin-top:4px">Hepsi için</h3>
+    <div class="iki">${alan("ckt-gun", verilen ? "Verildiği gün" : "Alındığı gün", `<input id="ckt-gun" type="date" value="${bugun}" max="${bugun}">`)}${alan("ckt-not", "Açıklama", '<input id="ckt-not" maxlength="200" autocomplete="off">')}</div>
+    <label class="ck-onay"><input type="checkbox" id="ckt-cariye" checked><span>Tutarları ${verilen ? "firmaya borcumuzdan" : "carinin borcundan"} düş<small>Bu ${verilen ? "ödeme" : "tahsilat"} cariye daha önce işlendiyse işareti kaldırın.</small></span></label>
+    </div><div class="alt"><button class="btn ana" id="ckt-kaydet">Kaydet</button></div>`, () => {
+    let uyarildi = "", zincir = null; // zincir: ilk vade ve ondan sonra kaç ay ilerlendiği (31 Ocak, 28 Şubat, 31 Mart)
+    const deger = i => ($(i) ? $(i).value.trim() : ""), tutarVar = () => $("ckt-tutar").value !== "" || $("ckt-tutar").validity.badInput;
+    const hata = m => { $("ckt-hata").textContent = m; if (m) $("ckt-hata").scrollIntoView({ block: "nearest" }); return false; };
+    const toplam = x => Math.round(x.reduce((t, c) => t + c.tutar, 0) * 100) / 100;
+    const adet = () => { const n = Number($("ckt-adet").value); return Number.isInteger(n) && n > 0 ? n : 0; };
+    const dugme = () => { const n = l.length + (tutarVar() ? adet() : 0); $("ckt-kaydet").textContent = n > 1 ? `${n} kaydı kaydet` : "Kaydet"; };
+    const ciz = () => {
+      $("ckt-liste").innerHTML = l.length ? `<div class="kutu" style="padding:4px 14px;margin-bottom:12px">${l.map((c, i) => `<div class="liste-satir" style="cursor:default"><div class="bilgi"><b>${para(c.tutar)}</b><small>${cekTipAd(c)} · ${cekGun(c.vade)}${c.no ? " · " + kac(c.no) : ""}</small></div><button class="btn" data-sil="${i}" aria-label="${i + 1}. satırı sil" style="width:44px;height:44px;padding:0;color:var(--kirmizi)">×</button></div>`).join("")}<div class="toplam-satir" style="font-size:16px"><span>${l.length} adet</span><span>${para(toplam(l))}</span></div></div>` : "";
+      $("ckt-liste").querySelectorAll("[data-sil]").forEach(b => b.onclick = () => { l.splice(Number(b.dataset.sil), 1); ciz(); });
+      dugme();
+    };
+    const listeyeEkle = () => {
+      const tutar = Math.round(Number($("ckt-tutar").value) * 100) / 100, vade = $("ckt-vade").value, n = adet(), no = deger("ckt-no");
+      if (!(tutar > 0)) return hata("Tutarı girin");
+      if (!/^\d{4}-\d\d-\d\d$/.test(vade)) return hata("Vadeyi seçin");
+      if (!n) return hata("Kaç adet olduğunu yazın");
+      if (l.length + n > CEK_EN_COK) return hata(`Bir seferde en çok ${CEK_EN_COK} kayıt girilir`);
+      const z = zincir && CEK_KURAL.ayEkle(zincir.ilk, zincir.ay) === vade ? zincir : { ilk: vade, ay: 0 };
+      const yeni = Array.from({ length: n }, (_, i) => ({ tip: $("ckt-tip").value, tutar, vade: CEK_KURAL.ayEkle(z.ilk, z.ay + i), no: i ? CEK_KURAL.noArtir(no, i).slice(0, 40) : no, banka: deger("ckt-banka"), kesideci: deger("ckt-kes") }));
+      const ayni = yeni.filter(c => c.no && [...(S.cekler || []).filter(x => x.yon === bas.yon && x.durum !== "iade"), ...l].some(x => x.no === c.no && Math.abs(x.tutar - c.tutar) < 0.005)), iz = ayni.map(c => c.no + "|" + c.tutar).join();
+      if (iz && uyarildi !== iz) { uyarildi = iz; return hata(`Aynı numara ve tutarda kayıt zaten var: ${ayni.map(c => c.no).join(", ")}. Yine de eklemek için aynı düğmeye tekrar basın.`); }
+      l.push(...yeni); hata("");
+      // Sıradaki için hazırlık: vade bir ay ilerler, numara bir artar, tür ve banka kalır
+      $("ckt-tutar").value = ""; $("ckt-adet").value = "1"; zincir = { ilk: z.ilk, ay: z.ay + n }; $("ckt-vade").value = CEK_KURAL.ayEkle(zincir.ilk, zincir.ay); $("ckt-no").value = CEK_KURAL.noArtir(no, n).slice(0, 40);
+      ciz(); return true;
+    };
+    $("ckt-kapat").onclick = () => { if ((l.length || tutarVar()) && !confirm("Yazdıklarınız henüz kaydedilmedi. Silinsin mi?")) return; kapat(); };
+    $("ckt-ekle").onclick = () => { if (listeyeEkle()) $("ckt-tutar").focus(); };
+    $("ckt-tutar").addEventListener("input", dugme); $("ckt-adet").addEventListener("input", dugme);
+    $("ckt-kaydet").onclick = e => {
+      const gun = $("ckt-gun").value, b = e.currentTarget;
+      if (!/^\d{4}-\d\d-\d\d$/.test(gun) || gun > bugun) return hata((verilen ? "Verildiği" : "Alındığı") + " günü kontrol edin");
+      if ((tutarVar() || !l.length) && !listeyeEkle()) return;
+      b.disabled = true;
+      const simdi = new Date().toISOString(), durum = CEK_KURAL.ilkDurum(bas.yon), kid = S.kullanici.id, cariye = $("ckt-cariye").checked ? 1 : 0, aciklama = deger("ckt-not");
+      for (const x of l) {
+        const c = cekKoy({ id: yeniId("cek_senetler"), kod: "ck-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10), yon: bas.yon, musteri_id: bas.musteri_id, ...x, aciklama, durum, ciro_musteri_id: null, cariye, gecmis: [{ durum, gun, zaman: simdi, kullanici_id: kid }], kullanici_id: kid, tarih: simdi });
+        cekCariYaz(c, 0, CEK_KURAL.cariSatirlari(c, null, durum), gun);
+      }
+      cekSekme = "bekleyen"; cekBitir(l.length === 1 ? `${cekTipAd(l[0])} kaydedildi: ${para(l[0].tutar)}, vade ${cekGun(l[0].vade)}` : `${l.length} çek / senet kaydedildi: ${para(toplam(l))}`);
+    };
+  });
+}
+// Var olan kaydı düzenleme; yeni kayıtta çoklu giriş açılır
 function cekFormu(bas) {
+  if (!bas.id) return cekTopluFormu(bas);
   const duzenle = !!bas.id, tutarAcik = !duzenle || bas.gecmis.length === 1, verilen = bas.yon === "verilen", bugun = cekBugun();
   const alan = (id, ad, ic) => `<label class="ck-alan" for="${id}">${ad}${ic}</label>`;
   sayfaAc(`<h2>${duzenle ? "Kaydı düzenle" : verilen ? "Çek / senet ver" : "Çek / senet al"}</h2><div class="icerik"><div class="toplam-satir"><span style="min-width:0;overflow-wrap:anywhere">${kac(cekCari(bas.musteri_id))}</span></div>
@@ -1973,14 +2045,14 @@ $("kamera-ac").onclick = () => kameraAc("kasa");
 // Fişler ayrı sekme değil, üstte açılan sayfa
 document.querySelectorAll("#altmenu button").forEach(b => b.addEventListener("click", () => b.dataset.s === "fis" ? fislerSayfasi() : b.dataset.s === "musteri" ? cariSecimi() : sekmeyeGec(b.dataset.s)));
 $("kamera-kapat").onclick = kameraKapat;
-$("kaplama").addEventListener("click", e => { if (e.target === $("kaplama")) kapat(); });
+$("kaplama").addEventListener("click", e => { if (e.target === $("kaplama") && !$("sayfa").querySelector("[data-kapanmaz]")) kapat(); });
 window.addEventListener("online", () => { cevrimici = true; durumYaz(); esitle(true); });
 window.addEventListener("offline", () => { cevrimici = false; durumYaz(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) esitle(true); });
 setInterval(() => esitle(true), 15000);
 
 // ---------- Sürüm denetimi: yeni sürüm yayınlanınca "güncellensin mi?" diye sorar (adres hep aynı kalır) ----------
-const SURUM = "20261224195225";
+const SURUM = "20261225093231";
 let guncellemeSoruldu = false;
 // Android uygulaması (APK, sürüm kodu 3 ve sonrası) sayfaya küçük bir köprü verir: sürüm bilgisi, yedek kaydetme, yazdırma.
 // WebView'de blob indirme ve window.print() çalışmadığı için bu işler köprüyle yapılır. Web (iPhone/tarayıcı) sürümünde köprü yoktur.
